@@ -20,9 +20,10 @@ export const CLARITY_APP_ORIGINS: string[] = [
   ...DEV_ORIGINS,
 ];
 
-/** Experience is also read and edited from Mention's web app. */
+/** Experience is also read and edited from Mention's web app, on both of its hosts. */
 export const EXPERIENCE_APP_ORIGINS: string[] = [
   ...CLARITY_APP_ORIGINS,
   'https://mention.earth',
+  'https://mention.org',
   'http://localhost:8082',
 ];
