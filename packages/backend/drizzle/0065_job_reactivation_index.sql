@@ -1,0 +1,23 @@
+-- oxy:deploy-phase=pre
+-- The job lifecycle sweep's reactivation step (search/jobs/lifecycle.ts
+-- `reactivationCandidatesSql`) read every expired and stale listing to find the
+-- few that should be active again. Measured on production (PlanetScale,
+-- 2026-11-29): 40 runs, 0 rows reactivated, ~29 s and ~507k blocks (4 GB) read
+-- per run, against the 12 GB clarity_job_postings — the largest single load on
+-- the shared cluster, evicting every other app's working set. The plan used only
+-- `status` from clarity_job_postings_status_last_seen_idx and filtered
+-- 1,172,821 rows in the heap.
+--
+-- The sweep now selects the same rows as three disjoint arms; the two without a
+-- declared expiry are ranges on this index (source type, then last seen), over
+-- only the expired/stale open listings.
+--
+-- clarity_job_postings is written by every crawl and feed poll, so this was
+-- built CONCURRENTLY out of band first, under the same name and definition, and
+-- this statement passes over it:
+--
+--   CREATE INDEX CONCURRENTLY IF NOT EXISTS "clarity_job_postings_reactivation_idx" ON "clarity_job_postings" USING btree ("source_type","last_seen_at") WHERE "clarity_job_postings"."status" in ('expired', 'stale') and "clarity_job_postings"."closed_at" is null and "clarity_job_postings"."valid_through" is null;
+--
+-- A failed CONCURRENTLY build leaves an INVALID index that IF NOT EXISTS skips;
+-- check pg_index.indisvalid before deploying.
+CREATE INDEX IF NOT EXISTS "clarity_job_postings_reactivation_idx" ON "clarity_job_postings" USING btree ("source_type","last_seen_at") WHERE "clarity_job_postings"."status" in ('expired', 'stale') and "clarity_job_postings"."closed_at" is null and "clarity_job_postings"."valid_through" is null;

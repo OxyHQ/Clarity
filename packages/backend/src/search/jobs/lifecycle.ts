@@ -110,6 +110,52 @@ export function activeJobPredicate(): SQL {
   )`;
 }
 
+/**
+ * The listings the sweep moves back to `active`: expired or stale, not closed,
+ * and no longer past their expiry or out of their staleness window — that is,
+ *
+ *   status in ('expired', 'stale') and closed_at is null
+ *   and (valid_through is null or valid_through > now())
+ *   and (valid_through is not null or <seen within its window>)
+ *
+ * written as its three DISJOINT arms, which together select exactly those rows:
+ *
+ *   1. a declared expiry still in the future (`valid_through > now()`), served
+ *      by `clarity_job_postings_valid_through_idx`;
+ *   2. no declared expiry, a feed listing seen within the feed window;
+ *   3. no declared expiry, any other listing seen within the general window.
+ *
+ * Arms 2 and 3 are ranges on `clarity_job_postings_reactivation_idx`
+ * (`source_type, last_seen_at`, partial on expired/stale, open, no expiry), so
+ * each reads only the listings that actually qualify. Written as the single
+ * predicate above, the planner could only use `status`: on production
+ * (2026-11-29) every run read all ~1.17M expired and stale rows — 613k blocks,
+ * 41 s — to reactivate none.
+ *
+ * Arm 3 spells "not a feed" as two ranges (`< 'feed'`, `> 'feed'`), which is
+ * `<> 'feed'` for every non-null value (and, like `<>`, never matches NULL),
+ * so a btree can serve it. The predicates are literal SQL, never bind
+ * parameters, because a partial index is usable only when the planner can prove
+ * the query's predicate implies the index's.
+ */
+export function reactivationCandidatesSql(): SQL {
+  const reactivatable = sql`${jobPostings.status} in ('expired', 'stale') and ${jobPostings.closedAt} is null`;
+  const withinWindow = (days: number) =>
+    sql`${jobPostings.lastSeenAt} >= now() - interval '${sql.raw(String(days))} days'`;
+  return sql`
+    select ${jobPostings.id} from ${jobPostings}
+    where ${reactivatable} and ${jobPostings.validThrough} > now()
+    union all
+    select ${jobPostings.id} from ${jobPostings}
+    where ${reactivatable} and ${jobPostings.validThrough} is null
+      and ${jobPostings.sourceType} = 'feed' and ${withinWindow(JOB_FEED_STALE_AFTER_DAYS)}
+    union all
+    select ${jobPostings.id} from ${jobPostings}
+    where ${reactivatable} and ${jobPostings.validThrough} is null
+      and (${jobPostings.sourceType} < 'feed' or ${jobPostings.sourceType} > 'feed')
+      and ${withinWindow(JOB_STALE_AFTER_DAYS)}`;
+}
+
 export interface JobLifecycleSweep {
   expired: number;
   stale: number;
@@ -143,10 +189,7 @@ export async function sweepJobLifecycle(): Promise<JobLifecycleSweep> {
 
   const reactivated = await database.execute<{ id: string }>(sql`
     update ${jobPostings} set status = 'active', updated_at = now()
-    where ${jobPostings.status} in ('expired', 'stale')
-      and ${jobPostings.closedAt} is null
-      and (${jobPostings.validThrough} is null or ${jobPostings.validThrough} > now())
-      and (${jobPostings.validThrough} is not null or ${lastSeenAgainstWindow('>=')})
+    where ${jobPostings.id} in (${reactivationCandidatesSql()})
     returning ${jobPostings.id} as id`);
 
   return {

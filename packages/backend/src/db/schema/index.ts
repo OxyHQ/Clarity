@@ -1286,6 +1286,15 @@ export const jobPostings = pgTable(
     index('clarity_job_postings_status_published_idx').on(table.status, table.publishedAt),
     index('clarity_job_postings_status_last_seen_idx').on(table.status, table.lastSeenAt),
     index('clarity_job_postings_valid_through_idx').on(table.validThrough),
+    // The lifecycle sweep's reactivation arms without a declared expiry
+    // (search/jobs/lifecycle.ts `reactivationCandidatesSql`): a range per source
+    // type over only the expired/stale, open listings. Literal predicate, so
+    // the planner can prove the arms imply it.
+    index('clarity_job_postings_reactivation_idx')
+      .on(table.sourceType, table.lastSeenAt)
+      .where(
+        sql`${table.status} in ('expired', 'stale') and ${table.closedAt} is null and ${table.validThrough} is null`,
+      ),
     index('clarity_job_postings_cluster_idx').on(table.clusterId),
     index('clarity_job_postings_employer_idx').on(table.employerKey),
     index('clarity_job_postings_source_domain_idx').on(table.sourceDomain),
