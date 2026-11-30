@@ -139,6 +139,26 @@ describe('live resource authority', () => {
       expect(introspect).toHaveBeenCalledTimes(2);
     },
   );
+  it('asks Oxy on every request: no outcome outlives the answer it came from', async () => {
+    // One token, five requests: valid, expired, revoked, meant for another
+    // product, valid again. Each answer is the live one, and Oxy is asked each time.
+    introspect
+      .mockResolvedValueOnce(own)
+      .mockResolvedValueOnce({ ...own, expiresAt: '2020-01-01T00:00:00.000Z' })
+      .mockResolvedValueOnce({ active: false })
+      .mockResolvedValueOnce({ ...own, audience: 'oxy-service:other' })
+      .mockResolvedValueOnce(own);
+    const outcomes = [];
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const req = request(undefined, 'same-token'),
+        next = vi.fn(),
+        res = response();
+      await authenticateResource(req, res, next);
+      outcomes.push(next.mock.calls.length === 1 ? 'admitted' : res.statusCode);
+    }
+    expect(outcomes).toEqual(['admitted', 401, 401, 401, 'admitted']);
+    expect(introspect.mock.calls).toEqual(Array.from({ length: 5 }, () => ['same-token']));
+  });
   it('fails closed on authority outage without retaining a previous principal', async () => {
     introspect.mockRejectedValue(new Error('unavailable'));
     const req = request(own),

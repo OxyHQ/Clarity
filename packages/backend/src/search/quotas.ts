@@ -1,7 +1,11 @@
 import type { CrawlCallerKind } from './crawl-authority.js';
-import { and, eq, gt, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, eq, gt, isNull, lte, or, type SQL, sql } from 'drizzle-orm';
 
-import { getDb, type ClarityExecutor } from '../db/index.js';
+import { DATABASE_CASING } from '@oxy.so/db';
+import { PgDialect } from 'drizzle-orm/pg-core';
+import type postgres from 'postgres';
+
+import { getDb, getSqlClient, type ClarityExecutor } from '../db/index.js';
 import {
   searchQuotaGrants,
   searchRateLimitBuckets,
@@ -69,22 +73,25 @@ export async function effectiveQuota(
   now = new Date(),
 ): Promise<number> {
   if (subject.authority === 'first_party') return INTERNAL_QUOTAS[metric];
-  const { accountId } = subject;
   const [{ additional }] = await executor
-    .select({
-      additional: sql<number>`coalesce(sum(${searchQuotaGrants.additionalLimit}), 0)::int`,
-    })
+    .select({ additional: grantedAdditional })
     .from(searchQuotaGrants)
-    .where(
-      and(
-        eq(searchQuotaGrants.ownerAccountId, accountId),
-        eq(searchQuotaGrants.metric, metric),
-        lte(searchQuotaGrants.startsAt, now),
-        or(isNull(searchQuotaGrants.expiresAt), gt(searchQuotaGrants.expiresAt, now)),
-      ),
-    );
+    .where(activeGrants(subject.accountId, metric, now));
   return SANDBOX_QUOTAS[metric] + additional;
 }
+
+/** The staff grants that add to an account's `metric` at `now`. */
+function activeGrants(accountId: string, metric: QuotaMetric, now: Date): SQL | undefined {
+  return and(
+    eq(searchQuotaGrants.ownerAccountId, accountId),
+    eq(searchQuotaGrants.metric, metric),
+    lte(searchQuotaGrants.startsAt, now),
+    or(isNull(searchQuotaGrants.expiresAt), gt(searchQuotaGrants.expiresAt, now)),
+  );
+}
+
+/** What those grants add, over the rows {@link activeGrants} selects. */
+const grantedAdditional = sql<number>`coalesce(sum(${searchQuotaGrants.additionalLimit}), 0)::int`;
 
 export async function consumeUsage(input: {
   principal: QuotaPrincipal;
@@ -184,6 +191,33 @@ export async function consumeUsage(input: {
   });
 }
 
+/**
+ * The per-minute request ceiling: one bucket per application (or account) and
+ * one per credential, both admitted or neither, each counted once on admission.
+ *
+ * Every request of one caller counts into the same rows, so its requests take
+ * turns: the advisory locks serialise them, and each waits for the one before
+ * it to commit. What a burst costs is how long each request holds the locks.
+ * Sent through drizzle, every statement was unprepared, which postgres.js sends
+ * as two round trips when it has parameters, one after another: the locks were
+ * held for about eleven round trips (fifteen for an external caller, whose
+ * grants are read too), and a burst of one Oxy caller's requests queued for up
+ * to two seconds (production, 2026-11-30: `pg_advisory_xact_lock` averaged
+ * 9 ms and peaked at 1.7 s; `GET /v1/documents/:id` p90 1.1 s, p50 72 ms).
+ *
+ * Now the decision and both counts are one statement ({@link admitAndCount}),
+ * sent prepared and pipelined behind the two locks in a single write. Under
+ * the locks a request spends that statement's run plus one round trip for its
+ * COMMIT, and the whole call is three round trips (BEGIN, the three
+ * statements, COMMIT) instead of fourteen.
+ *
+ * The decision is exactly the one made before: the same locks, taken in the
+ * same order and held to the end of the transaction; the buckets and the
+ * grants read by a statement that starts only once both locks are held (in READ
+ * COMMITTED a statement's snapshot is taken when it starts, so it sees the
+ * commit of whoever held them last); admitted only while every bucket is under
+ * its limit; and every bucket counted, or none.
+ */
 export async function consumeRequestRate(
   principal: QuotaPrincipal,
   now = new Date(),
@@ -206,53 +240,99 @@ export async function consumeRequestRate(
         ]
       : []),
   ];
-  return getDb().transaction(async (tx) => {
-    for (const item of dimensions) {
-      await tx.execute(
+  const statements = [
+    ...dimensions.map(
+      (item) =>
         sql`select pg_advisory_xact_lock(hashtextextended(${`${item.dimension}:${item.id}:${bucketStart.toISOString()}`}, 0))`,
-      );
-    }
-    for (const item of dimensions) {
-      const limit = await effectiveQuota(tx, principal, item.metric, now);
-      const [bucket] = await tx
-        .select({ quantity: searchRateLimitBuckets.quantity })
-        .from(searchRateLimitBuckets)
-        .where(
-          and(
-            eq(searchRateLimitBuckets.dimension, item.dimension),
-            eq(searchRateLimitBuckets.dimensionId, item.id),
-            eq(searchRateLimitBuckets.bucketStart, bucketStart),
-          ),
-        )
-        .limit(1);
-      if ((bucket?.quantity ?? 0) >= limit)
-        return {
-          accepted: false,
-          retryAfterSeconds: Math.max(
-            1,
-            Math.ceil((bucketStart.getTime() + 60_000 - now.getTime()) / 1000),
-          ),
-        };
-    }
-    for (const item of dimensions) {
-      await tx
-        .insert(searchRateLimitBuckets)
-        .values({
-          dimension: item.dimension,
-          dimensionId: item.id,
-          bucketStart,
-          quantity: 1,
-          expiresAt,
-        })
-        .onConflictDoUpdate({
-          target: [
-            searchRateLimitBuckets.dimension,
-            searchRateLimitBuckets.dimensionId,
-            searchRateLimitBuckets.bucketStart,
-          ],
-          set: { quantity: sql`${searchRateLimitBuckets.quantity} + 1`, expiresAt },
-        });
-    }
-    return { accepted: true };
+    ),
+    admitAndCount(
+      dimensions.map((item) => ({ ...item, limit: minuteLimit(principal, item.metric, now) })),
+      bucketStart,
+      expiresAt,
+    ),
+  ].map((statement) => dialect.sqlToQuery(statement));
+  const accepted = await getSqlClient().begin(async (tx) => {
+    // Made together, in this order: postgres.js writes a transaction's queries
+    // to its connection as they are made, so the server receives them at once
+    // and runs them in turn. Prepared, each costs one round trip once its
+    // connection has seen it, and none waits for the one before to come back.
+    const results = await Promise.all(
+      statements.map(({ sql: text, params }) =>
+        tx.unsafe(text, params as postgres.ParameterOrJSON<never>[], { prepare: true }),
+      ),
+    );
+    const [decision] = results[results.length - 1] as unknown as { accepted: boolean }[];
+    return decision.accepted;
   });
+  if (accepted) return { accepted: true };
+  return {
+    accepted: false,
+    retryAfterSeconds: Math.max(
+      1,
+      Math.ceil((bucketStart.getTime() + 60_000 - now.getTime()) / 1000),
+    ),
+  };
+}
+
+/** Renders the request-rate statements exactly as drizzle would send them. */
+const dialect = new PgDialect({ casing: DATABASE_CASING });
+
+/**
+ * A minute ceiling as SQL: a constant for one of Oxy's own applications, and
+ * the sandbox plus the account's active grants for anyone else, read by the
+ * same predicate {@link effectiveQuota} uses. `null` is no ceiling at all.
+ */
+function minuteLimit(principal: QuotaPrincipal, metric: QuotaMetric, now: Date): SQL | null {
+  if (principal.authority === 'first_party') {
+    const limit = INTERNAL_QUOTAS[metric];
+    return Number.isFinite(limit) ? sql`${limit}::bigint` : null;
+  }
+  return sql`(${SANDBOX_QUOTAS[metric]}::bigint + (select ${grantedAdditional} from ${searchQuotaGrants} where ${activeGrants(principal.accountId, metric, now)}))`;
+}
+
+/**
+ * One statement that decides and counts: admitted when every bucket is under
+ * its limit (a missing bucket holds 0), and then each bucket is created or
+ * incremented, in order. A data-modifying CTE always runs, so nothing is
+ * written when the decision is no.
+ */
+function admitAndCount(
+  buckets: readonly {
+    dimension: 'application' | 'account' | 'credential';
+    id: string;
+    limit: SQL | null;
+  }[],
+  bucketStart: Date,
+  expiresAt: Date,
+): SQL {
+  const table = searchRateLimitBuckets;
+  const underLimit = sql.join(
+    buckets.map(({ dimension, id, limit }) =>
+      limit === null
+        ? sql`true`
+        : sql`coalesce((select ${table.quantity} from ${table} where ${and(
+            eq(table.dimension, dimension),
+            eq(table.dimensionId, id),
+            eq(table.bucketStart, bucketStart),
+          )}), 0) < ${limit}`,
+    ),
+    sql` and `,
+  );
+  const rows = sql.join(
+    buckets.map(
+      ({ dimension, id }, order) => sql`(${order}::int, ${dimension}::text, ${id}::text)`,
+    ),
+    sql`, `,
+  );
+  return sql`with decision as (select (${underLimit}) as accepted),
+    counted as (
+      insert into ${table} (dimension, dimension_id, bucket_start, quantity, expires_at)
+      select wanted.dimension, wanted.dimension_id, ${bucketStart.toISOString()}::timestamptz, 1, ${expiresAt.toISOString()}::timestamptz
+      from (values ${rows}) as wanted (position, dimension, dimension_id)
+      where (select accepted from decision)
+      order by wanted.position
+      on conflict (dimension, dimension_id, bucket_start)
+      do update set quantity = ${table}.quantity + 1, expires_at = excluded.expires_at
+    )
+    select accepted from decision`;
 }

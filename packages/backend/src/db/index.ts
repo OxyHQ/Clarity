@@ -38,6 +38,22 @@ export function getDb(): ClarityDatabase {
   return handle.db;
 }
 
+/**
+ * The pool's own postgres.js client, under the drizzle handle {@link getDb}
+ * returns. Drizzle sends every query through `unsafe`, which postgres.js never
+ * prepares: a query with parameters then costs two round trips (Parse and
+ * Describe, then Bind and Execute), and nothing can be pipelined behind it on
+ * its connection. A hot path that needs one round trip, or several statements
+ * sent at once, renders its drizzle SQL and sends it here with `prepare: true`
+ * (`search/quotas.ts`, the request-rate decision).
+ */
+export function getSqlClient(): postgres.Sql {
+  if (!handle) {
+    throw new Error('PostgreSQL is not connected — call connectPostgres() during startup');
+  }
+  return handle.client;
+}
+
 export async function checkPostgres(): Promise<boolean> {
   if (!handle) return false;
   try {
