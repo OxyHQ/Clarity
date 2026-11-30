@@ -28,6 +28,7 @@ import {
   searchResult,
   searchResultColumns,
   type DocumentCardRow,
+  type DocumentRow,
 } from './public-document.js';
 import {
   canonicalizePublicUrl,
@@ -333,6 +334,16 @@ export async function rankedSearch(
 
 export type PublicDocument = ReturnType<typeof publicDocument>;
 
+/**
+ * A stored row as the public document: its page text (from its chunks when the
+ * row stores none) and its site's icon are two reads that need nothing from
+ * each other, only the row, so they are made together.
+ */
+async function readableDocument(row: DocumentRow): Promise<PublicDocument> {
+  const [[document], icons] = await Promise.all([withPageText(getDb(), [row]), iconHostsOf([row])]);
+  return publicDocument(document, icons);
+}
+
 /** One indexed document by its Clarity id, as the public sees it; `undefined` when unknown. */
 export async function findDocument(id: string): Promise<PublicDocument | undefined> {
   const [row] = await getDb()
@@ -341,8 +352,7 @@ export async function findDocument(id: string): Promise<PublicDocument | undefin
     .where(eq(searchDocuments.id, id))
     .limit(1);
   if (!row) return undefined;
-  const [document] = await withPageText(getDb(), [row]);
-  return publicDocument(document, await iconHostsOf([document]));
+  return readableDocument(row);
 }
 
 /** One indexed document by its canonical URL (any public URL that canonicalises to it). */
@@ -353,6 +363,5 @@ export async function findDocumentByUrl(url: string): Promise<PublicDocument | u
     .where(eq(searchDocuments.canonicalUrl, canonicalizePublicUrl(url)))
     .limit(1);
   if (!row) return undefined;
-  const [document] = await withPageText(getDb(), [row]);
-  return publicDocument(document, await iconHostsOf([document]));
+  return readableDocument(row);
 }
