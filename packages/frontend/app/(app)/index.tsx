@@ -42,7 +42,6 @@ const SearchPage = () => (
         property="og:description"
         content="Clarity is an AI-powered search engine by Oxy. Get answers with source citations, deep research, and follow-up questions."
       />
-      <meta property="og:image" content="https://clarity.surf/og-image-default.png" />
     </Head>
     <ClarityChatRuntime>
       <NewSearch />
