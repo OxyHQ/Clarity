@@ -50,7 +50,10 @@ export default function Root({ children }: PropsWithChildren) {
           property="twitter:description"
           content="Clarity is an AI-powered search engine by Oxy. Get comprehensive answers with cited sources."
         />
-        <meta property="twitter:image" content="https://clarity.surf/social-image.jpg?v=be2ef7a0dc" />
+        <meta
+          property="twitter:image"
+          content="https://clarity.surf/social-image.jpg?v=be2ef7a0dc"
+        />
 
         {/* Startup fallback; Bloom adopts one entry and becomes the runtime owner. */}
         <meta name="theme-color" content="#f9f3ea" media="(prefers-color-scheme: light)" />
