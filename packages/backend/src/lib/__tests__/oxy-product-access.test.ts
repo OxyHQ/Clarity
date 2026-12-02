@@ -11,8 +11,8 @@ import {
   FAILED_TTL_MS,
   GRANTED_TTL_MS,
   grantsClarityPlus,
-  hasClarityPlusFromLedger,
-  resetLedgerForTests,
+  createClarityPlusLookup,
+  type LedgerReader,
 } from '../oxy-product-access.js';
 
 const ACCOUNT = '01a0646a-078f-7f53-848d-a0f82d9f7fa6';
@@ -60,8 +60,12 @@ function snapshot(
 
 beforeEach(() => {
   vi.useRealTimers();
-  resetLedgerForTests();
 });
+
+/** A fresh lookup (and cache) over a stubbed ledger read. */
+function lookupOver(read: LedgerReader) {
+  return createClarityPlusLookup(read);
+}
 
 describe('grantsClarityPlus', () => {
   it('grants on the clarity:plus capability with a grant behind it', () => {
@@ -95,24 +99,26 @@ describe('grantsClarityPlus', () => {
 describe('hasClarityPlusFromLedger', () => {
   it('reads the ledger for the account it was asked about', async () => {
     const read = vi.fn().mockResolvedValue(snapshot());
-    resetLedgerForTests(read);
+    const hasClarityPlusFromLedger = lookupOver(read);
     expect(await hasClarityPlusFromLedger(ACCOUNT)).toBe(true);
     expect(read).toHaveBeenCalledWith(ACCOUNT, expect.any(AbortSignal));
   });
 
   it('fails closed when the ledger cannot be read', async () => {
-    resetLedgerForTests(vi.fn().mockRejectedValue(new Error('503')));
+    const hasClarityPlusFromLedger = lookupOver(vi.fn().mockRejectedValue(new Error('503')));
     expect(await hasClarityPlusFromLedger(ACCOUNT)).toBe(false);
   });
 
   it('fails closed on an answer about someone else', async () => {
-    resetLedgerForTests(vi.fn().mockResolvedValue(snapshot({ accountId: OTHER })));
+    const hasClarityPlusFromLedger = lookupOver(
+      vi.fn().mockResolvedValue(snapshot({ accountId: OTHER })),
+    );
     expect(await hasClarityPlusFromLedger(ACCOUNT)).toBe(false);
   });
 
   it('shares one read between concurrent callers', async () => {
     const read = vi.fn().mockResolvedValue(snapshot());
-    resetLedgerForTests(read);
+    const hasClarityPlusFromLedger = lookupOver(read);
     const answers = await Promise.all([
       hasClarityPlusFromLedger(ACCOUNT),
       hasClarityPlusFromLedger(ACCOUNT),
@@ -126,7 +132,7 @@ describe('hasClarityPlusFromLedger', () => {
     const read = vi.fn(async (accountId: string) =>
       snapshot({ accountId, grants: accountId === ACCOUNT }),
     );
-    resetLedgerForTests(read);
+    const hasClarityPlusFromLedger = lookupOver(read);
     expect(await hasClarityPlusFromLedger(ACCOUNT)).toBe(true);
     expect(await hasClarityPlusFromLedger(OTHER)).toBe(false);
     expect(await hasClarityPlusFromLedger(ACCOUNT)).toBe(true);
@@ -139,7 +145,7 @@ describe('hasClarityPlusFromLedger', () => {
       .fn()
       .mockResolvedValueOnce(snapshot())
       .mockResolvedValueOnce(snapshot({ grants: false }));
-    resetLedgerForTests(read);
+    const hasClarityPlusFromLedger = lookupOver(read);
     expect(await hasClarityPlusFromLedger(ACCOUNT)).toBe(true);
     vi.advanceTimersByTime(GRANTED_TTL_MS - 1);
     expect(await hasClarityPlusFromLedger(ACCOUNT)).toBe(true);
@@ -155,7 +161,7 @@ describe('hasClarityPlusFromLedger', () => {
       .fn()
       .mockResolvedValueOnce(snapshot({ grants: false }))
       .mockResolvedValueOnce(snapshot());
-    resetLedgerForTests(read);
+    const hasClarityPlusFromLedger = lookupOver(read);
     expect(await hasClarityPlusFromLedger(ACCOUNT)).toBe(false);
     vi.advanceTimersByTime(DENIED_TTL_MS + 1);
     expect(await hasClarityPlusFromLedger(ACCOUNT)).toBe(true);
@@ -168,7 +174,7 @@ describe('hasClarityPlusFromLedger', () => {
       .mockResolvedValueOnce(snapshot())
       .mockRejectedValueOnce(new Error('timeout'))
       .mockResolvedValueOnce(snapshot());
-    resetLedgerForTests(read);
+    const hasClarityPlusFromLedger = lookupOver(read);
     expect(await hasClarityPlusFromLedger(ACCOUNT)).toBe(true);
     vi.advanceTimersByTime(GRANTED_TTL_MS + 1);
     expect(await hasClarityPlusFromLedger(ACCOUNT)).toBe(false);

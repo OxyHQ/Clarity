@@ -35,7 +35,7 @@ export const FAILED_TTL_MS = 5_000;
 export const LEDGER_TIMEOUT_MS = 4_000;
 const MAX_CACHED_ACCOUNTS = 10_000;
 
-/** One ledger read for one account. Replaceable so tests need no Oxy. */
+/** One ledger read for one account. */
 export type LedgerReader = (accountId: string, signal: AbortSignal) => Promise<unknown>;
 
 const readFromOxy: LedgerReader = (accountId, signal) => {
@@ -48,10 +48,6 @@ const readFromOxy: LedgerReader = (accountId, signal) => {
   });
 };
 
-let reader: LedgerReader = readFromOxy;
-const cache = new Map<string, { granted: boolean; expires: number }>();
-const inFlight = new Map<string, Promise<boolean>>();
-
 /** Whether a ledger answer for this account carries the Clarity Plus capability. */
 export function grantsClarityPlus(answer: unknown, accountId: string): boolean {
   const { access } = subjectProductGrantSnapshotSchema.parse(answer);
@@ -63,49 +59,51 @@ export function grantsClarityPlus(answer: unknown, accountId: string): boolean {
   );
 }
 
-async function readGrant(accountId: string): Promise<boolean> {
-  const signal = AbortSignal.timeout(LEDGER_TIMEOUT_MS);
-  let granted: boolean;
-  let ttl: number;
-  try {
-    granted = grantsClarityPlus(await reader(accountId, signal), accountId);
-    ttl = granted ? GRANTED_TTL_MS : DENIED_TTL_MS;
-  } catch (err) {
-    log.credits.warn({ err }, 'Oxy product-access read failed; the ledger grants nothing');
-    granted = false;
-    ttl = FAILED_TTL_MS;
+/**
+ * A ledger lookup that owns its cache and its in-flight reads. The reader is a
+ * parameter, so a test builds its own lookup instead of resetting a shared one.
+ */
+export function createClarityPlusLookup(
+  read: LedgerReader,
+): (accountId: string) => Promise<boolean> {
+  const cache = new Map<string, { granted: boolean; expires: number }>();
+  const inFlight = new Map<string, Promise<boolean>>();
+
+  function remember(accountId: string, granted: boolean, ttl: number): void {
+    if (cache.size >= MAX_CACHED_ACCOUNTS) {
+      const now = Date.now();
+      for (const [key, entry] of cache) if (entry.expires <= now) cache.delete(key);
+      if (cache.size >= MAX_CACHED_ACCOUNTS) cache.clear();
+    }
+    cache.set(accountId, { granted, expires: Date.now() + ttl });
   }
-  if (cache.size >= MAX_CACHED_ACCOUNTS) {
-    const now = Date.now();
-    for (const [key, entry] of cache) if (entry.expires <= now) cache.delete(key);
-    if (cache.size >= MAX_CACHED_ACCOUNTS) cache.clear();
+
+  async function load(accountId: string): Promise<boolean> {
+    try {
+      const signal = AbortSignal.timeout(LEDGER_TIMEOUT_MS);
+      const granted = grantsClarityPlus(await read(accountId, signal), accountId);
+      remember(accountId, granted, granted ? GRANTED_TTL_MS : DENIED_TTL_MS);
+      return granted;
+    } catch (err) {
+      log.credits.warn({ err }, 'Oxy product-access read failed; the ledger grants nothing');
+      remember(accountId, false, FAILED_TTL_MS);
+      return false;
+    }
   }
-  cache.set(accountId, { granted, expires: Date.now() + ttl });
-  return granted;
+
+  return (accountId) => {
+    const cached = cache.get(accountId);
+    if (cached && cached.expires > Date.now()) return Promise.resolve(cached.granted);
+    const pending = inFlight.get(accountId);
+    if (pending) return pending;
+    const started = load(accountId).finally(() => inFlight.delete(accountId));
+    inFlight.set(accountId, started);
+    return started;
+  };
 }
 
 /**
  * Whether the shared ledger grants this account Clarity Plus (an Oxy One plan
  * that includes it). Never throws and never grants on failure.
  */
-export function hasClarityPlusFromLedger(accountId: string): Promise<boolean> {
-  const cached = cache.get(accountId);
-  if (cached && cached.expires > Date.now()) return Promise.resolve(cached.granted);
-  const pending = inFlight.get(accountId);
-  if (pending) return pending;
-  const read = readGrant(accountId).finally(() => inFlight.delete(accountId));
-  inFlight.set(accountId, read);
-  return read;
-}
-
-/** Forget what the ledger said about this account (after a purchase or cancellation). */
-export function invalidateLedgerPlus(accountId: string): void {
-  cache.delete(accountId);
-}
-
-/** Tests only: swap the ledger read and empty the cache. */
-export function resetLedgerForTests(next: LedgerReader = readFromOxy): void {
-  reader = next;
-  cache.clear();
-  inFlight.clear();
-}
+export const hasClarityPlusFromLedger = createClarityPlusLookup(readFromOxy);
