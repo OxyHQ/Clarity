@@ -3,10 +3,18 @@
  * Resolves which plan features a user has from their subscription(s): the
  * features Clarity's own product reads, and the ones the capability
  * catalogue's feature gates answer Alia with (`capabilities/catalog/features.ts`).
- * Results are cached per-user with a short TTL.
+ *
+ * Two sources, entitled if EITHER grants: the person's own Clarity (Stripe)
+ * subscriptions, and Clarity Plus in Oxy's shared product-access ledger, which
+ * an Oxy One plan grants (`lib/oxy-product-access.ts`). The ledger fails closed:
+ * when it cannot be read it grants nothing, and the Stripe source still counts.
+ * The Stripe side is cached per user (and cleared by its webhooks); the ledger
+ * side keeps its own much shorter cache so a cancelled plan stops granting soon.
  */
 
 import { findActiveSubscriptions } from '../db/subscription-repository.js';
+import { FEATURE_CHECK_TOOLS } from '../capabilities/catalog/features.js';
+import { hasClarityPlusFromLedger } from './oxy-product-access.js';
 import { getPlans, getPlanFeatures } from './product-catalogue.js';
 
 export interface Entitlements {
@@ -14,10 +22,18 @@ export interface Entitlements {
   planId: string | null;
 }
 
+/** What Clarity Plus unlocks: every gated feature Clarity answers Alia with. */
+export const CLARITY_PLUS_FEATURES: readonly string[] = Object.freeze([
+  ...new Set(Object.values(FEATURE_CHECK_TOOLS)),
+]);
+/** The label an Oxy One member has when no Clarity plan of their own ranks above it. */
+export const CLARITY_PLUS_PLAN_ID = 'plus';
+
 const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 const cache = new Map<string, { data: Entitlements; expires: number }>();
 
-export async function getUserEntitlements(userId: string): Promise<Entitlements> {
+/** Own-subscription entitlements, the Stripe side; the ledger is layered on top. */
+async function getSubscriptionEntitlements(userId: string): Promise<Entitlements> {
   const cached = cache.get(userId);
   if (cached && cached.expires > Date.now()) return cached.data;
 
@@ -58,6 +74,21 @@ export async function getUserEntitlements(userId: string): Promise<Entitlements>
 
   cache.set(userId, { data: result, expires: Date.now() + CACHE_TTL });
   return result;
+}
+
+/** Entitled if the person's own subscription OR the Oxy ledger grants it. */
+export async function getUserEntitlements(userId: string): Promise<Entitlements> {
+  const [own, ledgerPlus] = await Promise.all([
+    getSubscriptionEntitlements(userId),
+    hasClarityPlusFromLedger(userId),
+  ]);
+  if (!ledgerPlus) return own;
+  const features: Record<string, boolean | number> = { ...own.features };
+  for (const feature of CLARITY_PLUS_FEATURES) features[feature] = true;
+  return {
+    features,
+    planId: own.planId && own.planId !== 'free' ? own.planId : CLARITY_PLUS_PLAN_ID,
+  };
 }
 
 export function invalidateEntitlementsCache(userId: string): void {

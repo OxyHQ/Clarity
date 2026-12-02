@@ -74,6 +74,25 @@ any OAuth MCP client — acts in Clarity, as the person:
 | Feedback | `submitFeedback`, `listMyFeedback`, `getFeedback` |
 | Plan features | `checkDeepResearch`, `checkPowerLevelHigh`, `checkPowerLevelXhigh`, `checkPowerLevelPro`, `checkPowerLevelUltra` (internal only) |
 
+### Who has Clarity Plus
+
+The plan-feature checks answer `{ available }` for a person entitled by EITHER
+source, read on the server and never from a client label:
+
+1. **Oxy's shared product-access ledger** (oxy ADR 0033): the capability
+   `plus` of the registered product `clarity` (`CLARITY_PLUS_LEDGER` in
+   `lib/clarity-identity.ts`), which an Oxy One plan grants. Clarity reads the
+   product's `service-grants` snapshot as its attested workload, acting for the
+   verified account (oxy ADR 0066), and checks the answer names that account and
+   product (`lib/oxy-product-access.ts`). A grant is cached for 60 s, a denial
+   for 15 s and a failed read for 5 s, so an ended plan stops granting within a
+   minute. When the ledger cannot be read it grants nothing: it fails closed.
+2. **Clarity's own Stripe subscription** (`clarity_subscriptions`), unchanged.
+   Existing subscribers keep their plan features; nothing is migrated.
+
+A ledger grant unlocks every gated feature above (deep research and each gated
+power level), listed in `CLARITY_PLUS_FEATURES` (`lib/plan-access.ts`).
+
 Each tool calls the same use case its Express route calls and answers exactly
 what the route answers. The account a tool acts as is the verified ticket's
 `effectiveAccountId`, or the OAuth connection's active account — never one named
