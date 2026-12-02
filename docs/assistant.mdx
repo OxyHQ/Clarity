@@ -90,8 +90,10 @@ source, read on the server and never from a client label:
 2. **Clarity's own Stripe subscription** (`clarity_subscriptions`), unchanged.
    Existing subscribers keep their plan features; nothing is migrated.
 
-A ledger grant unlocks every gated feature above (deep research and each gated
-power level), listed in `CLARITY_PLUS_FEATURES` (`lib/plan-access.ts`).
+A ledger grant unlocks deep research and the `high` and `xhigh` power levels
+(`CLARITY_PLUS_FEATURES` in `lib/plan-access.ts`). The costly `pro` and `ultra`
+levels stay with Clarity's own Stripe plans until a product decision says
+otherwise.
 
 Each tool calls the same use case its Express route calls and answers exactly
 what the route answers. The account a tool acts as is the verified ticket's

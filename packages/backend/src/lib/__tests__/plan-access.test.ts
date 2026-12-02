@@ -19,8 +19,6 @@ vi.mock('../oxy-product-access.js', () => ({
   hasClarityPlusFromLedger: mocks.hasClarityPlusFromLedger,
 }));
 
-import { FEATURE_CHECK_TOOLS } from '../../capabilities/catalog/features.js';
-
 // Imported after the mocks exist: the factories above close over `mocks`.
 let CLARITY_PLUS_FEATURES: readonly string[];
 let CLARITY_PLUS_PLAN_ID: string;
@@ -60,14 +58,19 @@ describe('getUserEntitlements', () => {
     expect(await getUserEntitlements(USER)).toEqual({ features: {}, planId: 'free' });
   });
 
-  it('unlocks every gated Plus feature when the Oxy ledger grants Clarity Plus', async () => {
+  it('unlocks deep research and the high and xhigh levels when the Oxy ledger grants Clarity Plus', async () => {
     mocks.hasClarityPlusFromLedger.mockResolvedValue(true);
     const result = await getUserEntitlements(USER);
     expect(result.planId).toBe(CLARITY_PLUS_PLAN_ID);
-    for (const feature of Object.values(FEATURE_CHECK_TOOLS)) {
-      expect(result.features[feature]).toBe(true);
-    }
-    expect(Object.keys(result.features).sort()).toEqual([...CLARITY_PLUS_FEATURES].sort());
+    expect(result.features).toEqual({
+      'deep-research': true,
+      'power-level-high': true,
+      'power-level-xhigh': true,
+    });
+    expect([...CLARITY_PLUS_FEATURES].sort()).toEqual(Object.keys(result.features).sort());
+    // Costly levels stay with the Stripe source.
+    expect(result.features['power-level-pro']).toBeUndefined();
+    expect(result.features['power-level-ultra']).toBeUndefined();
     expect(mocks.hasClarityPlusFromLedger).toHaveBeenCalledWith(USER);
   });
 
@@ -88,6 +91,20 @@ describe('getUserEntitlements', () => {
     for (const feature of CLARITY_PLUS_FEATURES) expect(result.features[feature]).toBe(true);
   });
 
+  it('keeps pro and ultra for the Stripe source: a Stripe plan listing them still grants them', async () => {
+    mocks.findActiveSubscriptions.mockResolvedValue([{ planId: 'clarity-max-stripe' }]);
+    mocks.getPlans.mockResolvedValue([{ planId: 'clarity-max-stripe', sortOrder: 9 }]);
+    mocks.getPlanFeatures.mockResolvedValue([
+      { planId: 'clarity-max-stripe', featureId: 'power-level-pro', enabled: true },
+      { planId: 'clarity-max-stripe', featureId: 'power-level-ultra', enabled: true },
+    ]);
+    mocks.hasClarityPlusFromLedger.mockResolvedValue(true);
+    const result = await getUserEntitlements(USER);
+    expect(result.features['power-level-pro']).toBe(true);
+    expect(result.features['power-level-ultra']).toBe(true);
+    expect(result.features['power-level-xhigh']).toBe(true);
+  });
+
   it('fails closed when the ledger denies and there is no subscription', async () => {
     mocks.hasClarityPlusFromLedger.mockResolvedValue(false);
     const result = await getUserEntitlements(USER);
@@ -99,10 +116,10 @@ describe('getUserEntitlements', () => {
     await getUserEntitlements(USER);
     mocks.hasClarityPlusFromLedger.mockResolvedValue(true);
     const granted = await getUserEntitlements(USER);
-    expect(granted.features['power-level-pro']).toBe(true);
+    expect(granted.features['power-level-xhigh']).toBe(true);
     mocks.hasClarityPlusFromLedger.mockResolvedValue(false);
     const revoked = await getUserEntitlements(USER);
-    expect(revoked.features['power-level-pro']).toBeUndefined();
+    expect(revoked.features['power-level-xhigh']).toBeUndefined();
     expect(mocks.findActiveSubscriptions).toHaveBeenCalledTimes(1);
   });
 

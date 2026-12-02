@@ -13,7 +13,10 @@
  */
 
 import { findActiveSubscriptions } from '../db/subscription-repository.js';
-import { FEATURE_CHECK_TOOLS } from '../capabilities/catalog/features.js';
+import {
+  DEEP_RESEARCH_PLAN_FEATURE,
+  powerLevelPlanFeature,
+} from '../capabilities/catalog/features.js';
 import { hasClarityPlusFromLedger } from './oxy-product-access.js';
 import { getPlans, getPlanFeatures } from './product-catalogue.js';
 
@@ -22,9 +25,15 @@ export interface Entitlements {
   planId: string | null;
 }
 
-/** What Clarity Plus unlocks: every gated feature Clarity answers Alia with. */
+/**
+ * What a ledger grant of Clarity Plus (an Oxy One plan) unlocks. Deliberately
+ * conservative: the costly `pro` and `ultra` power levels stay with Clarity's
+ * own Stripe plans until a product decision says otherwise.
+ */
 export const CLARITY_PLUS_FEATURES: readonly string[] = Object.freeze([
-  ...new Set(Object.values(FEATURE_CHECK_TOOLS)),
+  DEEP_RESEARCH_PLAN_FEATURE,
+  powerLevelPlanFeature('high'),
+  powerLevelPlanFeature('xhigh'),
 ]);
 /** The label an Oxy One member has when no Clarity plan of their own ranks above it. */
 export const CLARITY_PLUS_PLAN_ID = 'plus';
