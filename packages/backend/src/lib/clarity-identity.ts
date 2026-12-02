@@ -41,3 +41,13 @@ export const CLARITY_IDENTITY = Object.freeze({
     attestationId: 'wl_1553bb11eb957512b3cdc956',
   }),
 });
+
+/**
+ * Where Oxy's shared product-access ledger records Clarity Plus (oxy ADR 0033):
+ * the registered product and the capability an Oxy One plan grants for it. An
+ * opaque pair matched byte for byte, like Mention's `mention` / `plus`.
+ */
+export const CLARITY_PLUS_LEDGER = Object.freeze({
+  productId: 'clarity',
+  capabilityKey: 'plus',
+});
