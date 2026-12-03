@@ -130,7 +130,9 @@ describe('architecture gates', () => {
       'VAPID_PRIVATE_KEY',
       'OXY_ECOSYSTEM_ACTIVITY_ENABLED',
       'CLARITY_SEMANTIC_SEARCH',
+      // Runtime conventions the image and the harnesses set, never a task.
       'NODE_ENV',
+      'PORT',
     ]);
     const read = new Set<string>();
     for (const file of filesUnder(join(packageRoot, 'src')).filter(
@@ -152,7 +154,9 @@ describe('architecture gates', () => {
       deployment.match(/TASK_CONFIGURATION_REMOVALS_JSON: '(\[[^']*\])'/)?.[1] ?? '[]',
     ) as string[];
     // What is read must not be stripped, and the retired names stay stripped.
-    expect(removals.filter((name) => read.has(name) && name !== 'NODE_ENV')).toEqual([]);
+    expect(
+      removals.filter((name) => read.has(name) && name !== 'NODE_ENV' && name !== 'PORT'),
+    ).toEqual([]);
   });
 
   it('never calls Alia: the assistant is an ordinary Alia agent the frontend opens (Alia ADR 0020)', () => {

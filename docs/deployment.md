@@ -128,9 +128,10 @@ carries is therefore:
 | `OXY_ECOSYSTEM_ACTIVITY_ENABLED` | fleet switch | oxy-infra `ecosystem_activity_services` |
 | `CLARITY_SEMANTIC_SEARCH` | operator lever (`off` today) | oxy-infra; remove once the chunks' HNSW index exists |
 | `NODE_ENV` | image (`ENV NODE_ENV=production`) | `packages/backend/Dockerfile`, not the task |
+| `PORT` | runtime convention, default 3001 | no task sets it; `check:backend-entrypoints` uses it for a free port |
 
-Nothing else is read. Not set, because fixed in code: the port (3001), log
-level, the Oxy API origin (`https://api.oxy.so`), the web origin
+Nothing else is read. Not set, because fixed in code: the log level, the Oxy
+API origin (`https://api.oxy.so`), the web origin
 (`https://clarity.surf`), the SearXNG sidecar address (`127.0.0.1:8080` in
 production), embeddings (on in a production process), the crawl and extraction
 pace (`worker.ts`, `extraction-pool.ts`, `embedding-queue.ts`), the worker's
@@ -138,9 +139,9 @@ heartbeat, the public MCP's extra origins and the Redis CA. A new variable
 needs a secret or an endpoint that cannot be derived; `architecture-gates.test.ts`
 fails on any name outside its list.
 
-The deploy strips the names above that older revisions carried
+The deploy strips what older revisions carried and tasks no longer need
 (`TASK_CONFIGURATION_REMOVALS_JSON` in `deploy-aws.yml`), so a revision never
-names a variable its image does not read.
+names a variable its image does not read or already sets itself.
 
 Provider credentials are forbidden here. They live in Kaana's encrypted
 PostgreSQL/KMS custody. A product/service credential is a different identity
