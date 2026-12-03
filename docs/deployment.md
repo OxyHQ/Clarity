@@ -82,8 +82,8 @@ The Expo app (`packages/frontend`, `surf.clarity.app`; `surf.clarity.app.dev` fo
 
 `version` is both the OTA runtime (`withOxyUpdates`, appVersion policy) and the
 store build number (`@oxy.so/app-preset` derives `versionCode` 1.0.0 -> 1000000):
-bump it for a native change, never for a JS-only one. Both builds take their
-environment from the `production` profile's `env` in `packages/frontend/eas.json`.
+bump it for a native change, never for a JS-only one. Both builds read no environment: a production build
+uses `PROD_API_BASE_URL` (`packages/frontend/lib/config.ts`).
 The root `postinstall` builds `shared-types` and `sdk`, which the app imports from
 their `dist`, so a plain `bun install` is enough to bundle it.
 
@@ -107,9 +107,41 @@ named in the task definition: a task naming a missing parameter fails at start.
   receives `OXY_SERVICE_API_KEY` or `OXY_SERVICE_API_SECRET` fails readiness,
   and the deploy strips both from every revision it renders. A local checkout
   has no role to attest and cannot reach Oxy as Clarity.
-- Stripe secrets only when local product subscription checkout is enabled
-- VAPID secrets only when browser push is enabled
-- Redis/Valkey only for cache and burst limiting
+- `REDIS_URL`: Redis/Valkey, only for cache and burst limiting
+- `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`: only when local product subscription checkout is enabled
+- `VAPID_PRIVATE_KEY`: only when browser push is enabled (the public key is derived from it)
+- `OXY_FILES_WEBHOOK_SECRET`: only once the Oxy file-events endpoint is set
+
+## Environment
+
+The environment holds secrets and nothing that is the same in every
+deployment. A value that does not differ between environments is a constant in
+code; a value that differs is an endpoint or a switch, and there are no such
+endpoints (every deployment talks to the same Oxy, Kaana and SearXNG sidecar,
+and a local checkout cannot attest to anything else). What a deployed task
+carries is therefore:
+
+| Name | Class | Where |
+| --- | --- | --- |
+| `DATABASE_URL` | secret | SSM `/oxy/clarity/DATABASE_URL` |
+| `REDIS_URL` | secret | SSM `/oxy/_shared/REDIS_URL` |
+| `OXY_ECOSYSTEM_ACTIVITY_ENABLED` | fleet switch | oxy-infra `ecosystem_activity_services` |
+| `CLARITY_SEMANTIC_SEARCH` | operator lever (`off` today) | oxy-infra; remove once the chunks' HNSW index exists |
+| `NODE_ENV` | image (`ENV NODE_ENV=production`) | `packages/backend/Dockerfile`, not the task |
+| `PORT` | runtime convention, default 3001 | no task sets it; `check:backend-entrypoints` uses it for a free port |
+
+Nothing else is read. Not set, because fixed in code: the log level, the Oxy
+API origin (`https://api.oxy.so`), the web origin
+(`https://clarity.surf`), the SearXNG sidecar address (`127.0.0.1:8080` in
+production), embeddings (on in a production process), the crawl and extraction
+pace (`worker.ts`, `extraction-pool.ts`, `embedding-queue.ts`), the worker's
+heartbeat, the public MCP's extra origins and the Redis CA. A new variable
+needs a secret or an endpoint that cannot be derived; `architecture-gates.test.ts`
+fails on any name outside its list.
+
+The deploy strips what older revisions carried and tasks no longer need
+(`TASK_CONFIGURATION_REMOVALS_JSON` in `deploy-aws.yml`), so a revision never
+names a variable its image does not read or already sets itself.
 
 Provider credentials are forbidden here. They live in Kaana's encrypted
 PostgreSQL/KMS custody. A product/service credential is a different identity

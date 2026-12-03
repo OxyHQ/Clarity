@@ -32,7 +32,7 @@ const isDev = process.env.NODE_ENV !== 'production';
  * - Production: JSON (fast, machine-parseable)
  */
 const rootLogger = pino({
-  level: process.env.LOG_LEVEL || (isDev ? 'debug' : 'info'),
+  level: isDev ? 'debug' : 'info',
   redact: {
     paths: REDACT_PATHS,
     censor: '[REDACTED]',

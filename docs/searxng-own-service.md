@@ -99,10 +99,11 @@ Each step can be reverted on its own until the last one.
    - From any other service's task, it times out.
    - From a SearXNG task, `169.254.170.2` serves no credentials, and RDS and
      Valkey are unreachable.
-4. **oxy-infra:** point `CLARITY_SEARXNG_URL` at
-   `http://searxng.clarity.internal.oxy.so:8080` and roll the API. Verify that
-   `/v1/search` still returns web-discovered results. Rollback is setting it
-   back to `http://127.0.0.1:8080` while the sidecar still exists.
+4. **This repo:** change `SEARXNG_SIDECAR_URL` in `web-discovery.ts` to
+   `http://searxng.clarity.internal.oxy.so:8080` and roll the API (the URL is a
+   constant, not an environment variable). Verify that `/v1/search` still
+   returns web-discovered results. Rollback is reverting it to
+   `http://127.0.0.1:8080` while the sidecar still exists.
 5. **This repo:** in `deploy-aws.yml`, deploy the SearXNG image to the new
    service with its own rollout, before the API (`deploy-ecs-service.sh` with
    `SERVICE=clarity-searxng`), and drop `SIDECAR_IMAGES_JSON` from the API

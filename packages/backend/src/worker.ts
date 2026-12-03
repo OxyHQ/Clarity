@@ -5,7 +5,6 @@ import type { IncomingHttpHeaders } from 'node:http';
 import { startPlatformActivity } from './lib/platform-activity.js';
 import { createLivenessBeat } from './lib/liveness.js';
 import { createLogger } from './lib/logger.js';
-import { heavyHoursState, inHeavyHours } from './lib/work-knobs.js';
 import { and, eq, gt, gte, inArray, isNotNull, lt, ne, notInArray, or, sql } from 'drizzle-orm';
 import { safeFetch } from '@oxy.so/core/server';
 
@@ -73,7 +72,7 @@ import {
 } from './files/references.js';
 
 const log = createLogger('worker');
-const workerId = process.env.CLARITY_WORKER_ID || `worker:${process.pid}:${crypto.randomUUID()}`;
+const workerId = `worker:${process.pid}:${crypto.randomUUID()}`;
 const leaseSeconds = 60;
 const maxBodyBytes = 5 * 1024 * 1024;
 const extractorVersion = 'readability-0.6.0';
@@ -93,12 +92,11 @@ const jobRecrawlBatchSize = 50;
  * Pages one worker crawls at the same time. The page lease (`SKIP LOCKED`) and
  * the per-owner `concurrent_fetches` quota (8 for Oxy's own apps) already govern
  * parallel crawling; the loop used to take one page at a time, so a single slow
- * site (up to the 30 s deadline) held up every link behind it.
+ * site (up to the 30 s deadline) held up every link behind it. Two: Clarity
+ * shares a 2-vCPU database with the rest of the ecosystem (owner decision
+ * 2026-11-28: stay on the cluster, make the load fit).
  */
-const crawlConcurrency = Math.min(
-  16,
-  Math.max(1, Number.parseInt(process.env.CRAWL_CONCURRENCY ?? '', 10) || 8),
-);
+const crawlConcurrency = 2;
 
 /** Reclaim crashed workers before counting concurrency. A stale claim never owns a write. */
 export async function recoverExpiredLeases(): Promise<number> {
@@ -1102,9 +1100,7 @@ async function runJobMaintenance(): Promise<void> {
   try {
     const sweep = await sweepJobLifecycle();
     const recrawls = await enqueueJobRecrawls();
-    // Retention deletes cascade through chunks, vectors and their indexes: the
-    // heaviest write of the pass, so it waits for CLARITY_HEAVY_HOURS_UTC.
-    const pruned = inHeavyHours() ? await pruneInactiveJobDocuments() : 'deferred';
+    const pruned = await pruneInactiveJobDocuments();
     log.info({ ...sweep, recrawls, pruned }, 'Job corpus maintenance completed');
   } catch (error) {
     log.error({ err: error }, 'Job corpus maintenance failed');
@@ -1255,15 +1251,6 @@ async function main() {
   const feedLoop = runFeedLoop(() => stopping);
   const iconRefreshLoop = runIconRefreshLoop(() => stopping);
   const productFeedLoop = runProductFeedLoop(() => stopping);
-  if (heavyHoursState === 'invalid')
-    log.error(
-      'CLARITY_HEAVY_HOURS_UTC does not parse (expected e.g. 1-6 or 22-4,13-14); heavy work runs around the clock',
-    );
-  else if (heavyHoursState === 'ranges')
-    log.info(
-      { heavyHoursUtc: process.env.CLARITY_HEAVY_HOURS_UTC },
-      'Embedding backlog and job retention run only in the heavy hours',
-    );
   const embeddingBacklogLoop = runEmbeddingBacklogLoop(() => stopping);
   await runCrawlSlots({
     concurrency: crawlConcurrency,

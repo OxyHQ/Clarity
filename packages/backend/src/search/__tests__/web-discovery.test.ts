@@ -4,6 +4,7 @@ import { restoreFetch, stubFetch } from '../../__tests__/support/global-fetch.js
 import { discoverWeb } from '../web-discovery.js';
 
 const upstream = vi.fn<typeof fetch>();
+const originalNodeEnv = process.env.NODE_ENV;
 
 function answer(results: unknown[], status = 200): Response {
   return new Response(JSON.stringify({ query: 'q', results }), {
@@ -13,13 +14,13 @@ function answer(results: unknown[], status = 200): Response {
 }
 
 beforeEach(() => {
-  process.env.CLARITY_SEARXNG_URL = 'http://127.0.0.1:8080/';
+  process.env.NODE_ENV = 'production';
   upstream.mockReset();
   stubFetch(upstream);
 });
 
 afterEach(() => {
-  delete process.env.CLARITY_SEARXNG_URL;
+  process.env.NODE_ENV = originalNodeEnv;
   restoreFetch();
 });
 
@@ -116,8 +117,8 @@ describe('discoverWeb', () => {
     expect(await discoverWeb({ query: 'q', limit: 5 })).toEqual([]);
   });
 
-  it('asks nothing where no sidecar is configured', async () => {
-    delete process.env.CLARITY_SEARXNG_URL;
+  it('asks nothing outside production, where there is no sidecar', async () => {
+    process.env.NODE_ENV = 'test';
     expect(await discoverWeb({ query: 'q', limit: 5 })).toEqual([]);
     expect(upstream).not.toHaveBeenCalled();
   });

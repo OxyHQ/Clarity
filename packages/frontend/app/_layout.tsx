@@ -29,7 +29,7 @@ export const unstable_settings = {
 
 SplashScreen.preventAutoHideAsync();
 
-const OXY_API_URL = process.env.EXPO_PUBLIC_OXY_API_URL || 'https://api.oxy.so';
+const OXY_API_URL = 'https://api.oxy.so';
 const AUTH_REDIRECT_URI = Linking.createURL('/');
 
 function AppContent() {

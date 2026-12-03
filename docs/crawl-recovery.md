@@ -73,11 +73,11 @@ Two things now keep it from happening again:
   Readability) is synchronous and its cost grows with the page, so it runs in a
   pool of threads (`search/extraction-pool.ts`). A page that outlasts
   `EXTRACTION_TIMEOUT_MS` (20 s) has its thread terminated and fails as
-  `extraction_timeout`, which is not retried. `EXTRACTION_THREADS` sets the
-  pool size (default 2).
+  `extraction_timeout`, which is not retried. `EXTRACTION_THREADS` (1) is the
+  pool size; both are constants in `extraction-pool.ts`.
 - **A health check that sees the loop.** The crawl loop touches a heartbeat file
   (`lib/liveness.ts`); `dist/healthcheck.js`, run by ECS in its own process,
-  fails when it is older than `CLARITY_LIVENESS_MAX_AGE_SECONDS` (600) and ECS
+  fails when it is older than `LIVENESS_MAX_AGE_MS` (600 s, `lib/liveness.ts`) and ECS
   replaces the task. The `healthCheck` is declared in oxy-infra's
   `app-clarity.tf`.
 

@@ -14,11 +14,7 @@ const DEV_ORIGINS = [
 ];
 
 /** Clarity's web app. */
-export const CLARITY_APP_ORIGINS: string[] = [
-  ...(process.env.WEB_URL ? [process.env.WEB_URL] : []),
-  'https://clarity.surf',
-  ...DEV_ORIGINS,
-];
+export const CLARITY_APP_ORIGINS: string[] = ['https://clarity.surf', ...DEV_ORIGINS];
 
 /** Experience is also read and edited from Mention's web app, on both of its hosts. */
 export const EXPERIENCE_APP_ORIGINS: string[] = [

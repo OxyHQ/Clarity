@@ -5,8 +5,9 @@
  *
  * ## A capability, not an assumption
  *
- * Embeddings exist only where the deployment says Kaana serves Clarity's
- * embedding model: `CLARITY_EMBEDDINGS_ENABLED=true`. Without it nothing here is
+ * Embeddings exist only in a production process, which asserts that Kaana
+ * serves Clarity's embedding model to Clarity's backend application
+ * (`NODE_ENV=production`, set by the image). Elsewhere nothing here is
  * called at all — chunks are stored unembedded (`documentChunkState` reports
  * them `unembedded`, so they are embedded on a later pass once the capability
  * is on), and search ranks lexically and says so in `degraded`.
@@ -55,17 +56,20 @@ export class EmbeddingError extends Error {
 let reportedDisabled = false;
 
 /**
- * Whether this deployment has an embeddings route. Off unless
- * `CLARITY_EMBEDDINGS_ENABLED` is exactly `true`; the first time it is asked
- * and the answer is no, it says so once.
+ * Whether this deployment has an embeddings route: every production process
+ * (the image sets `NODE_ENV=production`) attests its task role and asserts that
+ * Kaana serves Clarity's embedding model to Clarity's backend application. A
+ * local session has no role to attest, so there search is lexical and chunks
+ * are stored unembedded; the first time it is asked and the answer is no, it
+ * says so once.
  */
 export function embeddingsEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  if (env.CLARITY_EMBEDDINGS_ENABLED === 'true') return true;
+  if (env.NODE_ENV === 'production') return true;
   if (!reportedDisabled) {
     reportedDisabled = true;
     log.info(
       { model: CLARITY_EMBEDDING_MODEL },
-      'Embeddings are off (CLARITY_EMBEDDINGS_ENABLED is not true): search is lexical and chunks are stored unembedded',
+      'Embeddings are off (not a production process): search is lexical and chunks are stored unembedded',
     );
   }
   return false;

@@ -44,10 +44,7 @@ function parseRedisUrl(): {
   try {
     const parsed = new URL(url);
     let tls: object | undefined;
-    if (parsed.protocol === 'rediss:') {
-      const caCert = process.env.REDIS_CA_CERT || process.env.CA_CERT;
-      tls = caCert ? { ca: caCert } : {};
-    }
+    if (parsed.protocol === 'rediss:') tls = {};
     return {
       host: parsed.hostname,
       port: parseInt(parsed.port || '6379', 10),

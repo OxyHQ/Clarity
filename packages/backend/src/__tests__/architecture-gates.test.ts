@@ -104,8 +104,59 @@ describe('architecture gates', () => {
         'OXY_SERVICE_API_KEY',
         'OXY_SERVICE_API_SECRET',
         'CLARITY_INTROSPECTION_CACHE_HMAC_KEY',
+        'NODE_ENV',
+        'OXY_API_URL',
+        'LOG_LEVEL',
+        'PORT',
+        'WEB_URL',
+        'CLARITY_SEARXNG_URL',
+        'CLARITY_EMBEDDINGS_ENABLED',
+        'CLARITY_WORKER_ID',
+        'CRAWL_CONCURRENCY',
+        'EXTRACTION_THREADS',
       ]),
     );
+  });
+
+  it('reads only the environment docs/deployment.md lists: secrets, and nothing the same everywhere', () => {
+    // A new name needs a secret, or an endpoint that differs per environment
+    // and cannot be derived. Anything else is a constant in code.
+    const allowed = new Set([
+      'DATABASE_URL',
+      'REDIS_URL',
+      'STRIPE_SECRET_KEY',
+      'STRIPE_WEBHOOK_SECRET',
+      'OXY_FILES_WEBHOOK_SECRET',
+      'VAPID_PRIVATE_KEY',
+      'OXY_ECOSYSTEM_ACTIVITY_ENABLED',
+      'CLARITY_SEMANTIC_SEARCH',
+      // Runtime conventions the image and the harnesses set, never a task.
+      'NODE_ENV',
+      'PORT',
+    ]);
+    const read = new Set<string>();
+    for (const file of filesUnder(join(packageRoot, 'src')).filter(
+      (candidate) => candidate.endsWith('.ts') && !candidate.includes('__tests__'),
+    )) {
+      const source = readFileSync(file, 'utf8');
+      for (const match of source.matchAll(
+        /\benv\.([A-Z][A-Z0-9_]*)\b|\benv\[['"]([A-Z][A-Z0-9_]*)['"]\]/g,
+      ))
+        read.add(match[1] ?? match[2] ?? '');
+    }
+    expect([...read].filter((name) => !allowed.has(name)).sort()).toEqual([]);
+
+    const deployment = readFileSync(
+      join(repoRoot, '.github', 'workflows', 'deploy-aws.yml'),
+      'utf8',
+    );
+    const removals = JSON.parse(
+      deployment.match(/TASK_CONFIGURATION_REMOVALS_JSON: '(\[[^']*\])'/)?.[1] ?? '[]',
+    ) as string[];
+    // What is read must not be stripped, and the retired names stay stripped.
+    expect(
+      removals.filter((name) => read.has(name) && name !== 'NODE_ENV' && name !== 'PORT'),
+    ).toEqual([]);
   });
 
   it('never calls Alia: the assistant is an ordinary Alia agent the frontend opens (Alia ADR 0020)', () => {

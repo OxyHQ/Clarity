@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { CLARITY_IDENTITY } from '../clarity-identity.js';
 import {
   assertExactClarityServiceClaims,
+  canonicalBaseUrl,
   hasExactClarityServiceConfiguration,
 } from '../clarity-service-auth.js';
 
@@ -17,7 +18,7 @@ const ATTESTATION_ID = CLARITY_IDENTITY.workloadIdentity.attestationId;
 const ON_ECS = { AWS_CONTAINER_CREDENTIALS_RELATIVE_URI: '/v2/credentials/abc-123' };
 
 function env(overrides: Record<string, string | undefined> = {}): NodeJS.ProcessEnv {
-  return { OXY_API_URL: 'https://api.oxy.so', ...overrides } as NodeJS.ProcessEnv;
+  return { ...overrides } as NodeJS.ProcessEnv;
 }
 
 function serviceToken(overrides: Record<string, unknown> = {}): string {
@@ -89,14 +90,15 @@ describe('Clarity service configuration', () => {
     expect(hasExactClarityServiceConfiguration(env())).toBe(true);
   });
 
-  it('keeps enforcing the canonical Oxy origin in production', () => {
+  it('talks only to the canonical Oxy origin, whatever the environment says', () => {
+    expect(canonicalBaseUrl()).toBe('https://api.oxy.so');
     expect(
       hasExactClarityServiceConfiguration({
         NODE_ENV: 'production',
         OXY_API_URL: 'https://api.evil.example',
         ...ON_ECS,
       } as NodeJS.ProcessEnv),
-    ).toBe(false);
+    ).toBe(true);
   });
 });
 

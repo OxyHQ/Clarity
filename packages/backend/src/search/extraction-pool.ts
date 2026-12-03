@@ -136,9 +136,9 @@ export class ExtractionPool {
 }
 
 /** Threads sharing the worker's CPU with its crawl loop: more only queue behind each other. */
-const DEFAULT_THREADS = 2;
+const EXTRACTION_THREADS = 1;
 /** Readability takes well under a second on a normal page; this is for the pathological one. */
-const DEFAULT_TIMEOUT_MS = 20_000;
+const EXTRACTION_TIMEOUT_MS = 20_000;
 
 let shared: ExtractionPool | undefined;
 
@@ -147,8 +147,8 @@ function sharedPool(): ExtractionPool {
     // Resolved against this module in source and against the bundle in `dist/`,
     // where build.ts emits the thread as `dist/extraction-thread.js`.
     entry: new URL(import.meta.resolve('./extraction-thread.js')),
-    size: Number.parseInt(process.env.EXTRACTION_THREADS ?? '', 10) || DEFAULT_THREADS,
-    timeoutMs: Number.parseInt(process.env.EXTRACTION_TIMEOUT_MS ?? '', 10) || DEFAULT_TIMEOUT_MS,
+    size: EXTRACTION_THREADS,
+    timeoutMs: EXTRACTION_TIMEOUT_MS,
   });
   return shared;
 }

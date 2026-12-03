@@ -151,7 +151,7 @@ run -e DATABASE_URL "$IMAGE" \
 # The worker's command against the migrated database: it must stay up (an
 # empty queue just polls) and write nothing under /app.
 docker run -d --name "$WORKER" --network host \
-  -e DATABASE_URL -e CLARITY_WORKER_ID=ci-smoke "$IMAGE" \
+  -e DATABASE_URL "$IMAGE" \
   bun packages/backend/dist/worker.js >/dev/null
 sleep 15
 if [ "$(docker inspect -f '{{.State.Running}}' "$WORKER")" != true ]; then
