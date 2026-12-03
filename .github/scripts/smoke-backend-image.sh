@@ -19,7 +19,7 @@ set -euo pipefail
 
 : "${IMAGE:?IMAGE required}"
 : "${DATABASE_URL:?DATABASE_URL required (a throwaway, EMPTY database named clarity)}"
-PORT="${PORT:-3001}"
+PORT=3001 # the container port; the image EXPOSEs it and the code binds it
 NAME="clarity-api-smoke-$$"
 WORKER="clarity-worker-smoke-$$"
 MIGRATOR="clarity-migrator-smoke-$$"
@@ -151,7 +151,7 @@ run -e DATABASE_URL "$IMAGE" \
 # The worker's command against the migrated database: it must stay up (an
 # empty queue just polls) and write nothing under /app.
 docker run -d --name "$WORKER" --network host \
-  -e DATABASE_URL -e CLARITY_WORKER_ID=ci-smoke "$IMAGE" \
+  -e DATABASE_URL "$IMAGE" \
   bun packages/backend/dist/worker.js >/dev/null
 sleep 15
 if [ "$(docker inspect -f '{{.State.Running}}' "$WORKER")" != true ]; then
@@ -164,7 +164,7 @@ docker rm -f "$WORKER" >/dev/null
 
 # 4. The image's default CMD serves readiness.
 docker run -d --name "$NAME" --network host \
-  -e DATABASE_URL -e PORT="$PORT" \
+  -e DATABASE_URL \
   -e AWS_CONTAINER_CREDENTIALS_FULL_URI="$CREDENTIALS_URI" \
   "$IMAGE" >/dev/null
 

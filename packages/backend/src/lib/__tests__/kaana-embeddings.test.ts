@@ -63,12 +63,12 @@ beforeEach(() => {
 afterEach(() => restoreFetch());
 
 describe('embeddingsEnabled', () => {
-  it('is off unless CLARITY_EMBEDDINGS_ENABLED is exactly true, and says so once', () => {
+  it('is on only in a production process, and says once that it is off elsewhere', () => {
     expect(embeddingsEnabled({})).toBe(false);
-    expect(embeddingsEnabled({ CLARITY_EMBEDDINGS_ENABLED: '1' })).toBe(false);
-    expect(embeddingsEnabled({ CLARITY_EMBEDDINGS_ENABLED: 'false' })).toBe(false);
+    expect(embeddingsEnabled({ NODE_ENV: 'development' })).toBe(false);
+    expect(embeddingsEnabled({ NODE_ENV: 'test' })).toBe(false);
     expect(mock.info).toHaveBeenCalledOnce();
-    expect(embeddingsEnabled({ CLARITY_EMBEDDINGS_ENABLED: 'true' })).toBe(true);
+    expect(embeddingsEnabled({ NODE_ENV: 'production' })).toBe(true);
   });
 });
 

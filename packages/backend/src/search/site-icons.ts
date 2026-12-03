@@ -51,11 +51,11 @@ const RETRY_MS = 7 * 24 * 60 * 60 * 1000;
 /** When Oxy could not take an icon (unreachable), it is fetched again this soon. */
 const OXY_RETRY_MS = 60 * 60 * 1000;
 
-const DEFAULT_PUBLIC_API_URL = 'https://api.clarity.surf';
+/** The public origin Clarity serves its own assets from. */
+const PUBLIC_API_URL = 'https://api.clarity.surf';
 
-/** The public origin Clarity serves its own assets from (`CLARITY_PUBLIC_API_URL`). */
 export function publicApiBase(): string {
-  return process.env.CLARITY_PUBLIC_API_URL?.trim().replace(/\/$/, '') || DEFAULT_PUBLIC_API_URL;
+  return PUBLIC_API_URL;
 }
 
 export interface SiteIcon {

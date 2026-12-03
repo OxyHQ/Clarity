@@ -46,7 +46,8 @@ const app = express();
 // A caller's own X-Forwarded-For entries are never believed. Set before any
 // middleware, since every anonymous rate limit keys on `req.ip`.
 app.set('trust proxy', oxyTrustProxy);
-const PORT = parseInt(process.env.PORT || '3001', 10);
+/** The container port: the image EXPOSEs it and the load balancer targets it. */
+const PORT = 3001;
 
 // Create HTTP server with optimized settings for streaming
 const server = http.createServer(

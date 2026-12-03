@@ -3,8 +3,9 @@ import { Platform } from 'react-native';
 /**
  * Centralized API configuration
  * Priority:
- * 1. EXPO_PUBLIC_API_URL environment variable (from .env)
- * 2. Fallback to environment-based defaults
+ * 1. EXPO_PUBLIC_API_URL, a local override only (a device on the LAN): no
+ *    deployed build sets it
+ * 2. The environment's default below: production builds use PROD_API_BASE_URL
  */
 
 // Default API URLs for different environments

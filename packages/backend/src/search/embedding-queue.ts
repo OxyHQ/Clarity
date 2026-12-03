@@ -29,8 +29,6 @@
  */
 import { KaanaConnectionError, KaanaError } from '@kaana.ai/sdk';
 
-import { integerKnob } from '../lib/work-knobs.js';
-
 /** Inputs per request: what Kaana's pilot embeds per request for Clarity. */
 export const MAX_BATCH_INPUTS = 128;
 /** Estimated tokens per request: the pilot's `maxInputTokens`. */
@@ -38,25 +36,19 @@ export const MAX_BATCH_ESTIMATED_TOKENS = 65_536;
 /** The longest a pending chunk waits for a batch to fill. */
 export const MAX_WAIT_MS = 10_000;
 /**
- * The shortest gap between two requests (`EMBED_MIN_REQUEST_INTERVAL_MS`,
- * default 2 s). Never below 1 s: 60 a minute is the credential's whole limit,
- * which search queries share.
+ * The shortest gap between two requests (2 s). Never below 1 s: 60 a minute is
+ * the credential's whole limit, which search queries share.
  */
-export const MIN_REQUEST_INTERVAL_MS = integerKnob(
-  process.env,
-  'EMBED_MIN_REQUEST_INTERVAL_MS',
-  2_000,
-  { min: 1_000, max: 10 * 60_000 },
-);
+export const MIN_REQUEST_INTERVAL_MS = 2_000;
 /**
  * Requests in flight at once. Kaana answers a full batch in 5–12 s, so one at a
  * time embedded ~38k chunks an hour against ~9k new ones, and the 2.4M-chunk
  * backlog would have taken 3.4 days (production, 2026-10-21). Two at a time,
  * still at most 30 requests a minute, roughly double it; vector writes are two
  * narrow rows each (search/chunking.ts), ~0.02 average active sessions at the
- * old pace. `EMBED_MAX_IN_FLIGHT` (1–8) overrides it.
+ * old pace.
  */
-export const MAX_IN_FLIGHT = integerKnob(process.env, 'EMBED_MAX_IN_FLIGHT', 2, { min: 1, max: 8 });
+export const MAX_IN_FLIGHT = 2;
 /** Chunks held at most; more are left unembedded until their document is indexed again. */
 export const MAX_PENDING_CHUNKS = 4_096;
 /**
@@ -66,17 +58,11 @@ export const MAX_PENDING_CHUNKS = 4_096;
  * time writing into an index that is already starved for disk reads. Production
  * on 2026-11-26: 341 stores in 90 minutes averaged 22 s each while the disk sat
  * at its throughput ceiling, and they slowed every other app's queries on the
- * instance (crawl leases 19 s, identity locks 8 s). `SLOW_STORE_MS` overrides it.
+ * instance (crawl leases 19 s, identity locks 8 s).
  */
-export const SLOW_STORE_MS = integerKnob(process.env, 'SLOW_STORE_MS', 2_000, {
-  min: 0,
-  max: 10 * 60_000,
-});
-/** The longest the queue rests after one slow store (`MAX_STORE_REST_MS`; 0 never rests). */
-export const MAX_STORE_REST_MS = integerKnob(process.env, 'MAX_STORE_REST_MS', 60_000, {
-  min: 0,
-  max: 60 * 60_000,
-});
+export const SLOW_STORE_MS = 2_000;
+/** The longest the queue rests after one slow store. */
+export const MAX_STORE_REST_MS = 60_000;
 /** The back-off after a first failure, doubled by each consecutive one up to the maximum. */
 export const FAILURE_BACKOFF_MS = 5_000;
 export const MAX_FAILURE_BACKOFF_MS = 5 * 60_000;

@@ -34,33 +34,13 @@ interface ClarityServiceConfiguration {
   baseUrl: string;
 }
 
-/** The Oxy API origin this process talks to: `OXY_API_URL`, and only the canonical one in production. */
-export function canonicalBaseUrl(env: NodeJS.ProcessEnv = process.env): string {
-  const rawBaseUrl = env.OXY_API_URL || CANONICAL_OXY_API_URL;
-  let parsed: URL;
-  try {
-    parsed = new URL(rawBaseUrl);
-  } catch {
-    throw new ClarityServiceConfigurationError('OXY_API_URL is not a valid URL.');
-  }
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw new ClarityServiceConfigurationError('OXY_API_URL must use HTTP or HTTPS.');
-  }
-  if (
-    parsed.username ||
-    parsed.password ||
-    parsed.search ||
-    parsed.hash ||
-    parsed.pathname !== '/'
-  ) {
-    throw new ClarityServiceConfigurationError('OXY_API_URL must be a plain origin.');
-  }
-  if (env.NODE_ENV === 'production' && parsed.origin !== CANONICAL_OXY_API_URL) {
-    throw new ClarityServiceConfigurationError(
-      'Production OXY_API_URL must use the canonical Oxy origin.',
-    );
-  }
-  return parsed.origin;
+/**
+ * The Oxy API origin this process talks to. A constant: Clarity never reaches
+ * another Oxy (a local checkout has no task role to attest, so it could not
+ * authenticate to one), and production only ever accepted this origin.
+ */
+export function canonicalBaseUrl(): string {
+  return CANONICAL_OXY_API_URL;
 }
 
 /**
@@ -83,7 +63,7 @@ export function canonicalBaseUrl(env: NodeJS.ProcessEnv = process.env): string {
  * (`TASK_CONFIGURATION_REMOVALS_JSON` in deploy-aws.yml).
  */
 function serviceConfiguration(env: NodeJS.ProcessEnv): ClarityServiceConfiguration {
-  const baseUrl = canonicalBaseUrl(env);
+  const baseUrl = canonicalBaseUrl();
   for (const name of ['OXY_SERVICE_API_KEY', 'OXY_SERVICE_API_SECRET'] as const) {
     const value = env[name];
     if (value !== undefined && value.trim() !== '') {
@@ -181,7 +161,7 @@ export function getClarityFilesClient(env: NodeJS.ProcessEnv = process.env): Oxy
 export function clarityPlatformTransport(env: NodeJS.ProcessEnv = process.env): ServiceHttpClient {
   const server = clarityServiceClient(env);
   platformTransport ??= server.createServiceClient({
-    baseURL: canonicalBaseUrl(env),
+    baseURL: canonicalBaseUrl(),
     audience: 'oxy-api',
   });
   return platformTransport;
@@ -192,7 +172,7 @@ export async function assertClarityWorkloadIdentity(
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<void> {
   assertExactClarityServiceClaims(
-    await clarityPlatformTransport(env).getAccessToken(canonicalBaseUrl(env)),
+    await clarityPlatformTransport(env).getAccessToken(canonicalBaseUrl()),
   );
 }
 

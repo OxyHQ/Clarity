@@ -39,11 +39,11 @@ the `kaana.ai` audience (Kaana ADR 0002). That is Kaana's public API, never its
 
 ## Embeddings capability
 
-Embeddings are off unless the deployment sets `CLARITY_EMBEDDINGS_ENABLED=true`,
-which asserts that Kaana serves Clarity's embedding model
-(`qwen/qwen3-embedding-8b`, 1024 dimensions) to Clarity's backend
-application. Kaana's model catalogue is declared, not live, so it cannot answer
-that question; the setting does.
+Embeddings are on in every production process (`NODE_ENV=production`, set by
+the image) and off elsewhere, which asserts that Kaana serves Clarity's
+embedding model (`qwen/qwen3-embedding-8b`, 1024 dimensions) to Clarity's
+backend application. Kaana's model catalogue is declared, not live, so it
+cannot answer that question; this does.
 
 - **Off:** the route is never called. Indexing stores chunks without
   embeddings, `POST /v1/search` and `POST /v1/jobs/search` rank lexically and
@@ -79,15 +79,12 @@ that question; the setting does.
   timed-out chunks stay at the head of the queue and are sent again after the
   back-off; chunks of any other failure are dropped and stay unembedded. The
   SDK does not retry queued calls: the queue's back-off is the only one.
-- **Pace and heavy hours** (`packages/backend/src/lib/work-knobs.ts`, read once
-  at start-up; unset or unreadable values keep the defaults):
-  `EMBED_MAX_IN_FLIGHT` (2, at most 8), `EMBED_MIN_REQUEST_INTERVAL_MS` (2000,
-  never below 1000), `EMBED_BACKLOG_BATCH` (2048, at most 3072),
-  `SLOW_STORE_MS` (2000) and `MAX_STORE_REST_MS` (60000) set the queue's pace
-  and its rest after a slow vector store. `CLARITY_HEAVY_HOURS_UTC` (for
-  example `1-6`, `22-4` or `1-6,13-14`; UTC hours, end exclusive) limits the
-  embedding backlog sweep and the job retention prune to those hours; unset,
-  they run around the clock. Freshly indexed chunks are embedded at any hour.
+- **Pace** (constants in `search/embedding-queue.ts` and `search/chunking.ts`):
+  at most 2 requests in flight (`MAX_IN_FLIGHT`), one every 2 seconds at the
+  fastest (`MIN_REQUEST_INTERVAL_MS`), 2048 backlog chunks queued a minute
+  (`BACKLOG_BATCH`), and a rest of as long as a store took, up to a minute,
+  after a vector store slower than 2 seconds (`SLOW_STORE_MS`,
+  `MAX_STORE_REST_MS`). Changing one is a code change.
 - **Turning it on later, or a restart:** chunks without a current embedding are
   `unembedded` (`documentChunkState`), so the next recrawl or feed delivery of
   each document queues them again without rewriting anything else.

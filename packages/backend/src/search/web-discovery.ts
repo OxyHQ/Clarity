@@ -53,9 +53,12 @@ const searxngResponseSchema = z
   })
   .passthrough();
 
+/** The sidecar listens on the loopback of the API's own task (`packages/searxng`). */
+const SEARXNG_SIDECAR_URL = 'http://127.0.0.1:8080';
+
 /** The sidecar's origin, or `undefined` where there is none (tests, local runs). */
 function searxngUrl(): string | undefined {
-  return process.env.CLARITY_SEARXNG_URL?.trim().replace(/\/$/, '') || undefined;
+  return process.env.NODE_ENV === 'production' ? SEARXNG_SIDECAR_URL : undefined;
 }
 
 /**

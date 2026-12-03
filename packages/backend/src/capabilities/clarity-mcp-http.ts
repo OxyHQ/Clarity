@@ -22,21 +22,11 @@ import { CLARITY_CAPABILITY_CATALOG } from './clarity.catalog.js';
 import { CLARITY_INVOCATION_HANDLERS } from './clarity.handlers.js';
 import { CLARITY_MCP_MAX_BODY_BYTES } from './clarity-internal-mcp.js';
 
-const DEFAULT_ALLOWED_ORIGINS = ['https://chatgpt.com', 'https://claude.ai'] as const;
-
-export function parseClarityMcpAllowedOrigins(
-  configured = process.env.CLARITY_MCP_ALLOWED_ORIGINS,
-): string[] {
-  return [
-    ...new Set([
-      ...DEFAULT_ALLOWED_ORIGINS,
-      ...(configured ?? '')
-        .split(',')
-        .map((origin) => origin.trim())
-        .filter(Boolean),
-    ]),
-  ];
-}
+/** Browser origins allowed to call the public MCP (mcp.clarity.surf/mcp). */
+export const CLARITY_MCP_ALLOWED_ORIGINS: readonly string[] = [
+  'https://chatgpt.com',
+  'https://claude.ai',
+];
 
 export interface ClarityMcpHttpServiceOptions {
   readonly authorizationServer?: string;
@@ -50,7 +40,7 @@ export function createClarityMcpHttpService(options: ClarityMcpHttpServiceOption
     handlers: CLARITY_INVOCATION_HANDLERS,
     authorizationServer,
     transport: options.transport ?? clarityPlatformTransport(),
-    allowedOrigins: parseClarityMcpAllowedOrigins(),
+    allowedOrigins: [...CLARITY_MCP_ALLOWED_ORIGINS],
     maxBodyBytes: CLARITY_MCP_MAX_BODY_BYTES,
     authorize: async (_input, context) =>
       context.principal.kind === 'oauth'

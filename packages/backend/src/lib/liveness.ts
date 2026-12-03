@@ -10,15 +10,14 @@
  */
 import { closeSync, openSync, statSync, utimesSync } from 'node:fs';
 
-export const LIVENESS_FILE = process.env.CLARITY_LIVENESS_FILE || '/tmp/clarity-worker.alive';
+export const LIVENESS_FILE = '/tmp/clarity-worker.alive';
 
 /**
  * Longest silence a healthy worker may have. The loop beats between every
  * maintenance step and at least once a second while crawling, so ten minutes
  * leaves room for the slowest sweep without hiding a frozen loop.
  */
-export const LIVENESS_MAX_AGE_MS =
-  (Number.parseInt(process.env.CLARITY_LIVENESS_MAX_AGE_SECONDS ?? '', 10) || 600) * 1000;
+export const LIVENESS_MAX_AGE_MS = 600 * 1000;
 
 /** Writing more often than this adds nothing: the limit is minutes. */
 const MIN_BEAT_INTERVAL_MS = 5_000;
