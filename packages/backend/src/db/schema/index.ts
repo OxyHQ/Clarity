@@ -1297,6 +1297,14 @@ export const jobPostings = pgTable(
       ),
     index('clarity_job_postings_cluster_idx').on(table.clusterId),
     index('clarity_job_postings_employer_idx').on(table.employerKey),
+    // The two arms of the job search's `employers` filter
+    // (search/jobs/service.ts `listingClauses`): a name matched case-blind, or
+    // the employer's domain. Both need an index for the OR to be answered from
+    // indexes; with either missing, the filtered browse read every active listing.
+    index('clarity_job_postings_employer_name_idx').on(sql`lower(${table.employerName})`),
+    index('clarity_job_postings_employer_domain_idx')
+      .on(table.employerDomain)
+      .where(sql`${table.employerDomain} is not null`),
     index('clarity_job_postings_source_domain_idx').on(table.sourceDomain),
     index('clarity_job_postings_canonical_url_idx').on(table.canonicalUrl),
     index('clarity_job_postings_countries_idx').using('gin', table.locationCountries),
