@@ -18,11 +18,16 @@ It is a Worker rather than a Pages project because a Pages project always serves
 `<project>.pages.dev` and Cloudflare offers no way to switch that off, which put
 a second copy of the app on a hostname that `PRODUCTION_ORIGINS` does not admit.
 `packages/frontend/wrangler.toml` declares `workers_dev = false`, the `./dist`
-assets, the SPA fallback and `clarity.surf` as a custom domain, so a deploy
-cannot disagree with the config. `packages/frontend/worker/index.js` is the
-Worker script: the SPA fallback answers any miss with `index.html`, and that
-script returns a real 404 for a missing hashed bundle instead of `text/html` a
-browser would reject.
+assets and `clarity.surf` as a custom domain, so a deploy cannot disagree with
+the config. `packages/frontend/worker/index.js` is the Worker script. A miss in
+the assets is a 404 (`not_found_handling = "none"`), and the script decides what
+it means: an address with a screen (`worker/routes.js`) is the app shell with a
+200, anything else is a 404, and a missing file is never answered with HTML.
+
+Search engines may list `/`, `/jobs` and `/shopping`. Their head and the words
+readable without JavaScript are `worker/pages.js`, written into the shell by
+`worker/document.js`; every other screen is served `noindex`. The sitemap
+(`public/sitemap.xml`) lists the same pages, with the date their words changed.
 
 `.github/workflows/deploy-aws.yml` runs only after Clarity's `CI` workflow
 succeeds on a push to `main`, and releases that commit unless a newer `main`
