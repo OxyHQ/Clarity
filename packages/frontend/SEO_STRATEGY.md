@@ -8,12 +8,11 @@
 
 The following SEO fundamentals are implemented and working in production without React errors:
 
-- **Sitemap generator** - Auto-generates sitemap.xml (`npm run generate-sitemap`)
+- **Sitemap** - `public/sitemap.xml`, the pages listed in `worker/pages.js`
 - **Robots.txt** - Optimized for SEO, blocks private routes and aggressive scraping bots
 - **Home page SEO** - Title, description, and Open Graph tags applied
 - **Login/Register meta tags** - Basic meta tags in place
 - **Simple Head usage pattern** - Using `Head` from `expo-router/head` directly with clean meta tags (avoids complex components and React hydration issues)
-- **package.json** - Configured with sitemap script
 
 Available SEO helper files (for advanced usage when needed):
 - `lib/seo/meta-tags.ts` - Meta tag presets and helpers
@@ -25,11 +24,10 @@ Available SEO helper files (for advanced usage when needed):
 
 ### Implemented
 
-1. **Automatic Dynamic Sitemap**
-   - File: `packages/frontend/scripts/generate-sitemap.ts`
-   - Generates sitemap.xml with all routes (static and dynamic)
-   - Run: `npm run generate-sitemap` (add script to package.json)
-   - Recommended automatic update: every build or deploy
+1. **Sitemap and prerendered pages**
+   - Files: `packages/frontend/public/sitemap.xml`, `packages/frontend/worker/pages.js`
+   - The web Worker writes each listed page's head and text into the app shell
+   - A test keeps the sitemap and the pages in step
 
 2. **Optimized Robots.txt**
    - File: `packages/frontend/public/robots.txt`

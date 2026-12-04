@@ -336,7 +336,10 @@ describe('architecture gates', () => {
     expect(wrangler).toMatch(/^workers_dev = false$/m);
     expect(wrangler).toMatch(/^directory = "\.\/dist"$/m);
     expect(wrangler).toMatch(/^binding = "ASSETS"$/m);
-    expect(wrangler).toMatch(/^not_found_handling = "single-page-application"$/m);
+    // A miss is a 404 the script decides on; the platform's SPA fallback would
+    // answer every unknown address with the shell and a 200.
+    expect(wrangler).toMatch(/^run_worker_first = true$/m);
+    expect(wrangler).toMatch(/^not_found_handling = "none"$/m);
     expect(wrangler).toMatch(/^pattern = "clarity\.surf"$/m);
     expect(wrangler).toMatch(/^custom_domain = true$/m);
 

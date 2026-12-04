@@ -16,15 +16,17 @@ compatibility_date = "2026-09-09"
 
 workers_dev = false
 
-# `expo export --platform web` emits ONE index.html plus hashed assets — a
-# client-routed SPA, not per-route static HTML — so deep links need the
-# fallback. The Worker script above is what stops that fallback answering a
-# stale `.js` URL with `text/html`; it reads the assets through this binding.
+# `expo export --platform web` emits ONE index.html plus hashed assets. The
+# Worker (`worker/index.js`) serves that shell, with the page's head written into
+# it, for the addresses the app has a screen for, and answers everything else with
+# a 404. It runs first, and reads the assets through this binding.
 [assets]
 run_worker_first = true
 directory = "./dist"
 binding = "ASSETS"
-not_found_handling = "single-page-application"
+# A miss is a 404 from the asset server, never the shell: the Worker decides
+# which misses are pages.
+not_found_handling = "none"
 
 # The only way in. `clarity.surf` is the zone apex; Cloudflare writes the
 # flattened record for a custom domain, so no CNAME is declared by hand. This is

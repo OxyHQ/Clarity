@@ -1,0 +1,18 @@
+# Clarity
+
+> Clarity is an AI-powered search engine by Oxy. Get answers with source citations, deep research, and follow-up questions.
+
+Clarity is Oxy's search engine — the web, jobs, news and markets — with its assistant in Alia. It is a search product (search, Jobs, places, market, news) with an Expo app and a product API. Its assistant is an ordinary Alia agent confined to Clarity: it reaches Clarity through Clarity's capability catalogue, and a person's own Alia credits pay for their conversation.
+
+## Pages
+
+- [Search](https://clarity.surf/): ask a question and get an answer with its sources
+- [Jobs](https://clarity.surf/jobs): public job postings, indexed and normalized; the employer's own listing stays the source
+- [Shopping](https://clarity.surf/shopping): products and offers from Mercaria's catalogue
+
+## Developers
+
+- `@clarity.surf/sdk`: public SDK for Search, Jobs, Indexing and News
+- [API reference](https://github.com/OxyHQ/Clarity/blob/main/docs/api-reference.md)
+- [Architecture](https://github.com/OxyHQ/Clarity/blob/main/docs/index.mdx)
+- [Source](https://github.com/OxyHQ/Clarity)

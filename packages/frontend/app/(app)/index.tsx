@@ -30,18 +30,9 @@ function NewSearch() {
 
 const SearchPage = () => (
   <>
+    {/* The rest of the head, and the words a crawler reads, are `worker/pages.js`. */}
     <Head>
       <title>Clarity | AI Search by Oxy</title>
-      <meta
-        name="description"
-        content="Clarity is an AI-powered search engine by Oxy. Get answers with source citations, deep research, and follow-up questions."
-      />
-      <link rel="canonical" href="https://clarity.surf/" />
-      <meta property="og:title" content="Clarity | AI Search by Oxy" />
-      <meta
-        property="og:description"
-        content="Clarity is an AI-powered search engine by Oxy. Get answers with source citations, deep research, and follow-up questions."
-      />
     </Head>
     <ClarityChatRuntime>
       <NewSearch />
