@@ -179,7 +179,7 @@ function filterClauses(input: JobSearchInput): SQL[] {
 }
 
 /** The filters on a listing's own columns. */
-function listingClauses(input: JobSearchInput): SQL[] {
+export function listingClauses(input: JobSearchInput): SQL[] {
   const filters: SQL[] = [];
 
   const statuses: JobLifecycleStatus[] = input.statuses ?? ['active'];
