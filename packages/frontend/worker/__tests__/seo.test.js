@@ -48,6 +48,35 @@ function screens() {
 }
 
 describe('the web Worker', () => {
+  it('hides the prerendered content via CSS for JS-enabled browsers', async () => {
+    // Home page
+    const home = await get('/');
+    const homeHtml = await home.text();
+    expect(homeHtml).toContain('id="seo-prerender-hide"');
+    expect(homeHtml).toContain('#static-page{display:none!important}');
+    expect(homeHtml).toContain(
+      '<noscript><style>#static-page{display:flex!important}</style></noscript>',
+    );
+    // Style must appear before <body (it's in <head>, before </head>)
+    const styleIdx = homeHtml.indexOf('id="seo-prerender-hide"');
+    const bodyIdx = homeHtml.indexOf('<body');
+    expect(styleIdx).toBeGreaterThan(-1);
+    expect(bodyIdx).toBeGreaterThan(-1);
+    expect(styleIdx).toBeLessThan(bodyIdx);
+    // Prerender text still present for crawlers
+    expect(homeHtml).toContain('id="static-page"');
+
+    // Another prerendered route (e.g. /jobs)
+    const jobs = await get('/jobs');
+    const jobsHtml = await jobs.text();
+    expect(jobsHtml).toContain('id="seo-prerender-hide"');
+    expect(jobsHtml).toContain('#static-page{display:none!important}');
+    expect(jobsHtml).toContain(
+      '<noscript><style>#static-page{display:flex!important}</style></noscript>',
+    );
+    expect(jobsHtml).toContain('id="static-page"');
+  });
+
   it('lists every screen under app/, and nothing else', () => {
     expect([...APP_ROUTES].sort()).toEqual(screens());
   });
