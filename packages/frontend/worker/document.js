@@ -56,6 +56,9 @@ function headTags(path, { title, description }) {
     `<meta property="og:description" content="${d}">`,
     `<meta name="twitter:title" content="${t}">`,
     `<meta name="twitter:description" content="${d}">`,
+    // Hide prerendered SEO content for JS-enabled browsers; noscript keeps it for crawlers.
+    '<style id="seo-prerender-hide">#static-page{display:none!important}</style>',
+    '<noscript><style>#static-page{display:flex!important}</style></noscript>',
     ...(path === '/'
       ? [`<script type="application/ld+json">${jsonForScript(HOME_JSON_LD)}</script>`]
       : []),
