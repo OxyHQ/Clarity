@@ -87,13 +87,15 @@ const BOUNDARY = '[^A-Za-z0-9_@.\\-/:#$%&+=~\\\\]';
 export function linkPatternSource(options: LinkPatternOptions = {}): string {
   const { terminator = 'whitespace', schemeless = true } = options;
   const stop = terminator === 'html' ? '[^\\s<]' : '[^\\s]';
-  const scheme = `https?:\\/\\/${stop}+`;
+  // The scheme and `www.` in any case (`HTTPS://`, `WWW.`), as X links them; the pattern has no `i` flag, so the
+  // caller's own alternatives keep their case.
+  const scheme = `[Hh][Tt][Tt][Pp][Ss]?:\\/\\/${stop}+`;
   if (!schemeless) return `(?<${LINK_GROUPS.url}>${scheme})`;
   // Never a `www.` host: that is the alternative before, which takes any host (`www.httpbin.test`) where the match
   // starts, and a bare domain starting one character earlier, at its boundary, must not take it first.
-  const domain = `(?!www\\.)(?:${LABEL}\\.)+[A-Za-z]{2,63}(?![A-Za-z0-9@_-])(?:[/?#]${stop}*)?`;
+  const domain = `(?![Ww]{3}\\.)(?:${LABEL}\\.)+[A-Za-z]{2,63}(?![A-Za-z0-9@_-])(?:[/?#]${stop}*)?`;
   return (
-    `(?<${LINK_GROUPS.url}>${scheme}|www\\.${stop}+)` +
+    `(?<${LINK_GROUPS.url}>${scheme}|[Ww]{3}\\.${stop}+)` +
     `|(?<${LINK_GROUPS.boundary}>^|${BOUNDARY})(?<${LINK_GROUPS.domain}>${domain})`
   );
 }
