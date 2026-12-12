@@ -229,8 +229,11 @@ public func clarityLinkAt(_ chars: [Character], _ at: Int, schemeless: Bool = tr
     return ClarityLinkMatch(consumed: end, link: clarityLink(chars, at, end))
   }
   if !schemeless { return none }
-  if at == 0, let found = clarityDomainAt(chars, 0) { return found }
-  if clarityLinkBoundary(chars[at]), let found = clarityDomainAt(chars, at + 1) { return found }
+  // Never a `www.` host: the alternative above takes any (`www.httpbin.test`) where it starts.
+  if at == 0 && !clarityHas(chars, 0, "www."), let found = clarityDomainAt(chars, 0) { return found }
+  if clarityLinkBoundary(chars[at]) && !clarityHas(chars, at + 1, "www."), let found = clarityDomainAt(chars, at + 1) {
+    return found
+  }
   return none
 }
 

@@ -89,7 +89,9 @@ export function linkPatternSource(options: LinkPatternOptions = {}): string {
   const stop = terminator === 'html' ? '[^\\s<]' : '[^\\s]';
   const scheme = `https?:\\/\\/${stop}+`;
   if (!schemeless) return `(?<${LINK_GROUPS.url}>${scheme})`;
-  const domain = `(?:${LABEL}\\.)+[A-Za-z]{2,63}(?![A-Za-z0-9@_-])(?:[/?#]${stop}*)?`;
+  // Never a `www.` host: that is the alternative before, which takes any host (`www.httpbin.test`) where the match
+  // starts, and a bare domain starting one character earlier, at its boundary, must not take it first.
+  const domain = `(?!www\\.)(?:${LABEL}\\.)+[A-Za-z]{2,63}(?![A-Za-z0-9@_-])(?:[/?#]${stop}*)?`;
   return (
     `(?<${LINK_GROUPS.url}>${scheme}|www\\.${stop}+)` +
     `|(?<${LINK_GROUPS.boundary}>^|${BOUNDARY})(?<${LINK_GROUPS.domain}>${domain})`

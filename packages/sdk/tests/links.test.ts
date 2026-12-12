@@ -40,6 +40,13 @@ describe('findLinks', () => {
     ]);
   });
 
+  it('takes any www. host, as before bare domains, whatever stands before it', () => {
+    expect(urls('visit www.httpbin.test (www.example.internal)')).toEqual([
+      'www.httpbin.test',
+      'www.example.internal',
+    ]);
+  });
+
   it('only links a host whose last label is a real top-level domain', () => {
     expect(urls('Node.js index.html e.g. i.e. U.S.A. v1.2.3 3.14 file.tsx hello.notatld')).toEqual(
       [],
