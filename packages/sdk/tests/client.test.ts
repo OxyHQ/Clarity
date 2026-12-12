@@ -324,3 +324,81 @@ describe('ClarityClient.publicNews', () => {
     expect(fetcher.mock.calls[0]?.[0]).toBe('https://clarity.test/news');
   });
 });
+
+describe('ClarityClient document observations', () => {
+  const json = (body: unknown, status = 200) =>
+    new Response(body === undefined ? null : JSON.stringify(body), {
+      status,
+      headers: { 'content-type': 'application/json' },
+    });
+  const clientWith = (fetcher: typeof fetch) =>
+    new ClarityClient({ apiKey: 'oxy_sk_test', baseUrl: 'https://clarity.test', fetch: fetcher });
+
+  it('observes a card and answers its id', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(json({ id: 'obs_1' }, 201));
+    const request = {
+      url: 'https://news.example/story',
+      title: 'A story',
+      imageUrl: 'https://cdn.remote.example/card.jpg',
+      source: 'atproto' as const,
+      subject: 'at://did:plc:abc/app.bsky.feed.post/3k',
+    };
+    await expect(clientWith(fetcher).observeDocument(request)).resolves.toEqual({ id: 'obs_1' });
+    const [url, init] = fetcher.mock.calls[0];
+    expect(url).toBe('https://clarity.test/v1/documents/observations');
+    expect(init?.method).toBe('POST');
+    expect(JSON.parse(String(init?.body))).toEqual(request);
+  });
+
+  it('reads one, a batch (unwrapped), and deletes by id', async () => {
+    const observation = {
+      id: 'obs/1',
+      url: 'https://news.example/story',
+      title: 'A story',
+      source: 'activitypub',
+      subject: 'https://remote.example/notes/1',
+      observedAt: '2026-12-12T00:00:00.000Z',
+    };
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(json(observation))
+      .mockResolvedValueOnce(json({ data: [observation] }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    const client = clientWith(fetcher);
+    await expect(client.getObservation('obs/1')).resolves.toEqual(observation);
+    await expect(client.getObservations(['obs/1', 'missing'])).resolves.toEqual([observation]);
+    await expect(client.deleteObservation('obs/1')).resolves.toBeUndefined();
+    expect(fetcher.mock.calls.map(([url, init]) => [init?.method, url])).toEqual([
+      ['GET', 'https://clarity.test/v1/documents/observations/obs%2F1'],
+      ['POST', 'https://clarity.test/v1/documents/observations/batch'],
+      ['DELETE', 'https://clarity.test/v1/documents/observations/obs%2F1'],
+    ]);
+    expect(JSON.parse(String(fetcher.mock.calls[1][1]?.body))).toEqual({
+      ids: ['obs/1', 'missing'],
+    });
+  });
+
+  it('surfaces a refused card as a typed error', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+      json(
+        {
+          error: {
+            code: 'invalid_request',
+            message: 'Request validation failed',
+            requestId: 'r',
+          },
+        },
+        400,
+      ),
+    );
+    const error = await clientWith(fetcher)
+      .observeDocument({
+        url: 'https://news.example/',
+        source: 'activitypub',
+        subject: 'https://remote.example/notes/1',
+      })
+      .catch((reason: unknown) => reason);
+    expect(error).toBeInstanceOf(ClarityError);
+    expect(error).toMatchObject({ code: 'invalid_request', status: 400 });
+  });
+});

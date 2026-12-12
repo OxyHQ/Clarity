@@ -9,6 +9,8 @@ import type {
   ClarityErrorBody,
   CreateSiteRequest,
   Document,
+  DocumentObservation,
+  DocumentObservationRequest,
   IndexOperation,
   IndexUrlsRequest,
   JobCorpusStats,
@@ -119,6 +121,44 @@ export class ClarityClient {
     byUrl: (url: string, options?: RequestOptions) =>
       this.request<Document>('GET', `/v1/documents/by-url${query({ url })}`, undefined, options),
   };
+
+  /**
+   * Store the link card an imported post arrived with and get back the id to
+   * keep instead of the card. Idempotent per caller, `subject` and URL: a
+   * retried ingest answers the same id (and the latest card).
+   */
+  readonly observeDocument = (request: DocumentObservationRequest, options?: RequestOptions) =>
+    this.request<{ id: string }>('POST', '/v1/documents/observations', request, options);
+
+  /** One observation this caller stored, by id. */
+  readonly getObservation = (id: string, options?: RequestOptions) =>
+    this.request<DocumentObservation>(
+      'GET',
+      `/v1/documents/observations/${encodeURIComponent(id)}`,
+      undefined,
+      options,
+    );
+
+  /**
+   * The observations among `ids` (at most 50) this caller stored, once each in
+   * the order asked; an unknown id is left out.
+   */
+  readonly getObservations = (ids: readonly string[], options?: RequestOptions) =>
+    this.request<{ data: DocumentObservation[] }>(
+      'POST',
+      '/v1/documents/observations/batch',
+      { ids },
+      options,
+    ).then((response) => response.data);
+
+  /** Delete an observation (the post was deleted or its account erased); succeeds if already gone. */
+  readonly deleteObservation = (id: string, options?: RequestOptions) =>
+    this.request<void>(
+      'DELETE',
+      `/v1/documents/observations/${encodeURIComponent(id)}`,
+      undefined,
+      options,
+    );
 
   readonly indexing = {
     urls: (request: IndexUrlsRequest, options: RequestOptions) =>

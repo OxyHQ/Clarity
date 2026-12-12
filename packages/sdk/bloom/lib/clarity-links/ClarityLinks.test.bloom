@@ -17,6 +17,11 @@ test("a bare domain's path, and multi-label hosts") {
   #expect(urls("read go.dev/doc/install, news.bbc.co.uk and mention.org/@nate!") == ["go.dev/doc/install", "news.bbc.co.uk", "mention.org/@nate"])
 }
 
+test("a scheme and a www. host in any case, the link kept as written") {
+  #expect(urls("See HTTPS://Example.com/Docs and WWW.MENTION.ORG") == ["HTTPS://Example.com/Docs", "WWW.MENTION.ORG"])
+  #expect(displayURL("HTTPS://WWW.Example.com/Docs") == "Example.com/Docs")
+}
+
 test("any www. host, whatever stands before it") {
   #expect(urls("visit www.httpbin.test (www.example.internal)") == ["www.httpbin.test", "www.example.internal"])
 }

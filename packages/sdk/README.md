@@ -50,6 +50,28 @@ const [article] = stories[0]?.articles ?? [];
 // known, are its seed colours (`#rrggbb`, best first) to theme a card with.
 ```
 
+## Imported posts' link cards
+
+An Oxy app that imports posts (ActivityPub, Bluesky) hands their link cards to Clarity and keeps only the id. A card is
+the remote author's description of the link, so it stays that post's: it is read only by its id, only by the app that
+stored it, and never becomes or changes Clarity's document for the URL.
+
+```ts
+const { id } = await clarity.observeDocument({
+  url: 'https://news.example/story',
+  title: 'A story',
+  description: 'What the remote server said about it.',
+  imageUrl: 'https://cdn.remote.example/card.jpg', // stored as given, never fetched
+  source: 'activitypub', // or 'atproto'
+  subject: 'https://remote.example/users/a/statuses/1', // the post's id or at:// URI
+});
+const [card] = await clarity.getObservations([id]); // up to 50 ids
+await clarity.deleteObservation(id); // post deleted or account erased; succeeds if already gone
+```
+
+Storing the same `url` for the same `subject` again answers the same id with the newer card. `sourceImageUrl` is the
+address the source declared, not a Clarity copy: do not hotlink it.
+
 ## Links in text
 
 Every Oxy app finds links the same way, with no I/O, so a server can run it at write time and an app on every

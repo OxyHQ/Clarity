@@ -83,6 +83,7 @@ import {
 } from '../../search/products/feeds/feeds.js';
 import { PRODUCT_FEED_KINDS } from '../../search/products/feeds/providers.js';
 import { withPageText } from '../../search/page-text.js';
+import { documentObservationsRouter } from './document-observations.js';
 import {
   JOB_FEED_IDENTIFIER_MEANING,
   JOB_FEED_KINDS,
@@ -366,6 +367,10 @@ router.post('/resolve', requireResourceScope('clarity:index'), async (req, res) 
     }),
   });
 });
+
+// What imported posts said about their links, read by id only and never a
+// crawled document (search/document-observations.ts).
+router.use('/documents/observations', documentObservationsRouter());
 
 router.get('/documents/by-url', requireResourceScope('clarity:search'), async (req, res) => {
   if (typeof req.query.url !== 'string') {

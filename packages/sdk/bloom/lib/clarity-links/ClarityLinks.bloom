@@ -55,10 +55,12 @@ func claritySpan(_ chars: [Character], _ from: Int, _ to: Int) -> String {
   return out
 }
 
+/// Whether `chars` spell `word` (lower case) from `at`, in any case: a scheme and `www.` are links whatever their case
+/// (`HTTPS://`, `WWW.`), as in the TypeScript pattern.
 func clarityHas(_ chars: [Character], _ at: Int, _ word: String) -> Bool {
   var i = at
   for c in word.characters {
-    if i >= chars.count || chars[i] != c { return false }
+    if i >= chars.count || "\(chars[i])".lowercased() != "\(c)" { return false }
     i = i + 1
   }
   return true

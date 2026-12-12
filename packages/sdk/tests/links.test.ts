@@ -40,6 +40,20 @@ describe('findLinks', () => {
     ]);
   });
 
+  it('finds a scheme and a www. host in any case, keeping the link as written', () => {
+    const [link] = findLinks('See HTTPS://Example.com/Docs and WWW.MENTION.ORG');
+    expect(link).toMatchObject({
+      url: 'HTTPS://Example.com/Docs',
+      href: 'HTTPS://Example.com/Docs',
+      display: 'Example.com/Docs',
+    });
+    expect(urls('See HTTPS://Example.com/Docs and WWW.MENTION.ORG')).toEqual([
+      'HTTPS://Example.com/Docs',
+      'WWW.MENTION.ORG',
+    ]);
+    expect(urls('Http://x.co/a')).toEqual(['Http://x.co/a']);
+  });
+
   it('takes any www. host, as before bare domains, whatever stands before it', () => {
     expect(urls('visit www.httpbin.test (www.example.internal)')).toEqual([
       'www.httpbin.test',
