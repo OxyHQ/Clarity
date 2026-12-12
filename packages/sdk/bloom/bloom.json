@@ -1,0 +1,7 @@
+{
+  "$schema": "https://unpkg.com/@oxy.so/bloom-language-compiler/schema/bloom.schema.json",
+  "name": "ClaritySDK",
+  "dependencies": {
+    "Bloom": "3.0.0"
+  }
+}

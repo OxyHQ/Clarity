@@ -49,3 +49,24 @@ const [article] = stories[0]?.articles ?? [];
 // article.imageUrl is Clarity's copy of the image; article.imageSeeds, once
 // known, are its seed colours (`#rrggbb`, best first) to theme a card with.
 ```
+
+## Links in text
+
+Every Oxy app finds links the same way, with no I/O, so a server can run it at write time and an app on every
+keystroke: full URLs, `www.` hosts and bare domains (`mention.org`, `go.dev/doc`) whose last label is a real top-level
+domain from IANA's root zone. Emails, fediverse handles (`@alice@mastodon.social`), file names (`Node.js`) and the
+sentence's punctuation after a link are left alone.
+
+```ts
+import { findLinks } from '@clarity.surf/sdk/links';
+
+findLinks('Ya disponible en mention.org.');
+// [{ start: 17, end: 28, url: 'mention.org', href: 'https://mention.org', display: 'mention.org' }]
+```
+
+`display` is the link as X shows it (no scheme, no `www.`, cut at 28 characters with `…`). An app that scans for its
+own entities too composes `linkPatternSource()` into its one alternation and reads a match with `linkFromMatch()`.
+
+Bloom apps use the same logic from the package's `bloom/` folder (`ClaritySDK`, `import ClarityLinks`: `findLinks`,
+`clarityLinkAt`, `displayURL`). The TLD list is generated for both by `scripts/generate-link-tlds.mjs`; regenerate and
+release when the root zone changes.
