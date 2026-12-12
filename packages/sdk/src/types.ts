@@ -195,6 +195,47 @@ export interface ResolveResult {
   };
 }
 
+/** Where an imported post's link card came from. */
+export type DocumentObservationSource = 'activitypub' | 'atproto';
+
+/**
+ * The link card an imported post arrived with (an ActivityPub `Link.preview`,
+ * a Bluesky `app.bsky.embed.external`), pushed so the app keeps only its id.
+ * It is the remote author's description of the link, scoped to that post: it
+ * never becomes or changes Clarity's {@link Document} for the URL.
+ */
+export interface DocumentObservationRequest {
+  /** The link: a public HTTP(S) URL, at most 2,048 characters. */
+  url: string;
+  /** At most 300 characters. A title or a description is required. */
+  title?: string;
+  /** At most 1,000 characters. */
+  description?: string;
+  /** The image the card declares. Stored as given; Clarity does not fetch it. */
+  imageUrl?: string;
+  source: DocumentObservationSource;
+  /** The post that carried the card: its ActivityPub id or `at://` URI. */
+  subject: string;
+}
+
+export interface DocumentObservation {
+  id: string;
+  /** The link as the post gave it. */
+  url: string;
+  title?: string;
+  description?: string;
+  /**
+   * The image address the SOURCE declared. Clarity neither fetched nor proxies
+   * it: showing it would send every reader's request to a host the remote
+   * author chose, so do not hotlink it.
+   */
+  sourceImageUrl?: string;
+  source: DocumentObservationSource;
+  subject: string;
+  /** When this card was last pushed. */
+  observedAt: string;
+}
+
 /** An asynchronous crawl/index operation — never an employment listing. */
 export interface IndexOperation {
   id: string;

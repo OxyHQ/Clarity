@@ -91,6 +91,24 @@ Credentialed `/v1` routes (an `oxy_sk` resource credential, not a user session):
   terminal fetch `failed`. An entirely unqueued, unavailable batch still returns
   HTTP 429. Explicit idempotency keys bind the missing subset actually enqueued;
   `/v1/index/urls` retains its exact operation-key semantics.
+- `POST /v1/documents/observations`, `POST /v1/documents/observations/batch`,
+  `GET /v1/documents/observations/:id`, `DELETE /v1/documents/observations/:id`
+  (`clarity:index`; an Oxy first-party application needs no scope) — the link
+  card an imported post arrived with (an ActivityPub `Link.preview`, a Bluesky
+  `app.bsky.embed.external`), so the importing app keeps only an id. The body is
+  `{ url, title?, description?, imageUrl?, source: 'activitypub' | 'atproto', subject }`
+  (`subject` is the post's URI; a public HTTP(S) `url` and `imageUrl` of at most
+  2,048 characters, a title of at most 300, a description of at most 1,000, and
+  at least one of the two) and answers `201 { id }`, or `200` with the same id
+  when the caller already stored that URL for that subject (the card is
+  replaced). The batch takes `{ ids }` (≤ 50) and answers `{ data }` with the
+  ones found; a delete answers `204` whether or not the row was there. An
+  observation is the remote author's word, not Clarity's reading: it is read
+  only by its id and only by the account and application that stored it, and it
+  never becomes, seeds or changes the crawled document for its URL
+  (`clarity_document_observations`, `src/search/document-observations.ts`).
+  `imageUrl` is stored as given and answered as `sourceImageUrl`; Clarity does
+  not fetch or proxy it.
 - `POST /v1/index/urls`, `POST /v1/resolve`, `/v1/sites…`, `GET /v1/usage`, `GET /v1/quotas`
 - `GET /favicons/:host` — public, no credential (an `<img>` sends none): the
   site's favicon, one per host, fetched by the worker. A stable address: it

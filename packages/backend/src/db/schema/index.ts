@@ -544,6 +544,57 @@ export const searchDocumentUrls = pgTable(
 );
 
 /**
+ * What a post SAID about a link it carries: an imported post's preview card
+ * (an ActivityPub `Link.preview`, a Bluesky `app.bsky.embed.external`), pushed
+ * by the Oxy app that imported the post, which keeps only this row's id.
+ *
+ * An observation is the remote author's description of the link, not
+ * Clarity's reading of the page, so it is scoped to the post (`subject`) and
+ * to the application that pushed it, and read ONLY by its id
+ * (search/document-observations.ts). It never replaces, seeds or feeds the
+ * crawled document for its URL (`clarity_search_documents`): keyed by URL, one
+ * server could rewrite the card of that link in everyone else's posts.
+ *
+ * One row per (owner, application, subject, canonical URL), through
+ * `observation_key` (a digest of subject and canonical URL, so the unique
+ * btree entry stays bounded however long the two are). `image_url` is the
+ * address the source declared; Clarity neither fetches nor proxies it.
+ */
+export const documentObservations = pgTable(
+  'clarity_document_observations',
+  {
+    id: text('id').primaryKey(),
+    ownerAccountId: text('owner_account_id').notNull(),
+    applicationId: text('application_id').notNull(),
+    source: text('source').notNull(),
+    /** The post that carried the card: its ActivityPub id or `at://` URI. */
+    subject: text('subject').notNull(),
+    url: text('url').notNull(),
+    canonicalUrl: text('canonical_url').notNull(),
+    observationKey: text('observation_key').notNull(),
+    title: text('title'),
+    description: text('description'),
+    imageUrl: text('image_url'),
+    ...timestampColumns(),
+  },
+  (table) => [
+    unique('clarity_document_observations_key_unique').on(
+      table.ownerAccountId,
+      table.applicationId,
+      table.observationKey,
+    ),
+    check(
+      'clarity_document_observations_source_check',
+      sql`${table.source} in ('activitypub', 'atproto')`,
+    ),
+    check(
+      'clarity_document_observations_text_check',
+      sql`${table.title} is not null or ${table.description} is not null`,
+    ),
+  ],
+);
+
+/**
  * One row per host Clarity has seen a page from, holding that site's favicon.
  *
  * Favicons belong to a site, not a page, so they are fetched once per host and

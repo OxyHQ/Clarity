@@ -470,6 +470,13 @@
       "when": 1796370291538,
       "tag": "0066_job_employer_filter_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1797061638495,
+      "tag": "0067_document_observations",
+      "breakpoints": true
     }
   ]
 }
