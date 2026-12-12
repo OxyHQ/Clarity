@@ -1,6 +1,6 @@
 {
   "name": "@clarity.surf/sdk",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "Universal SDK for Clarity Search, Jobs, Indexing and News",
   "type": "module",
   "sideEffects": false,
@@ -22,6 +22,11 @@
       "import": "./dist/experience.js",
       "require": "./dist/cjs/experience.js"
     },
+    "./links": {
+      "types": "./dist/links.d.ts",
+      "import": "./dist/links.js",
+      "require": "./dist/cjs/links.js"
+    },
     "./server": {
       "types": "./dist/server.d.ts",
       "import": "./dist/server.js",
@@ -29,7 +34,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "bloom"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json && tsc -p tsconfig.cjs.json && cp cjs-package.json dist/cjs/package.json",

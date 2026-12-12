@@ -1,0 +1,254 @@
+// Links in text, found the way X finds them (the TypeScript SDK's `findLinks`, `src/links.ts`, written out character by
+// character): a full URL (`https://…`), a `www.` host, and a bare domain (`mention.org`, `go.dev/doc`) whose last label is
+// a real top-level domain (`clarityLinkTLDs`, generated from IANA's root zone with the TypeScript list). An email, a
+// fediverse handle, a file name whose extension is no TLD and the sentence's punctuation after a link are left alone.
+//
+// `findLinks` answers for a whole text. `clarityLinkAt` is the pattern at one index, for an app that scans for its own
+// entities too (Mention's mentions, hashtags and cashtags) and tries each kind in turn at each position.
+
+/// A link found in a text: character offsets, the link as written (trailing punctuation trimmed), the address to open
+/// (`https://` added when it had no scheme) and how to show it (`displayURL`).
+public struct ClarityLink: Equatable {
+  public let start: Int
+  public let end: Int
+  public let url: String
+  public let href: String
+  public let display: String
+}
+
+/// What the pattern took at an index: where scanning resumes (`consumed`, past any trailing punctuation, as the
+/// TypeScript match), and the link, or none for a bare domain whose last label is no TLD (the span is still taken).
+public struct ClarityLinkMatch: Equatable {
+  public let consumed: Int
+  public let link: ClarityLink?
+}
+
+/// The longest a `displayURL` is, its "…" included (`DISPLAY_URL_LENGTH`).
+public let clarityDisplayURLLength = 28
+
+let clarityTLDs: Set<String> = Set(clarityLinkTLDs.components(separatedBy: " "))
+
+/// Whether `label` is a top-level domain of the root zone, in any case (`isLinkTld`).
+public func isLinkTLD(_ label: String) -> Bool { clarityTLDs.contains(label.lowercased()) }
+
+let clarityASCIILetters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+let clarityDigits = "0123456789"
+
+func clarityLetter(_ c: Character) -> Bool { clarityASCIILetters.contains("\(c)") }
+func clarityAlnum(_ c: Character) -> Bool { clarityLetter(c) || clarityDigits.contains("\(c)") }
+/// What a host's label runs on: ASCII letters, digits and `-`.
+func clarityLabelChar(_ c: Character) -> Bool { clarityAlnum(c) || c == "-" }
+
+/// Whether `c` may stand right before a bare domain (`BOUNDARY`): anything but an ASCII letter or digit, `_`, and the
+/// characters that join a domain to what precedes it.
+public func clarityLinkBoundary(_ c: Character) -> Bool {
+  !clarityAlnum(c) && !"_@.-/:#$%&+=~\\".contains("\(c)")
+}
+
+func claritySpan(_ chars: [Character], _ from: Int, _ to: Int) -> String {
+  var out = ""
+  var i = from
+  while i < to {
+    out = out + chars[i]
+    i = i + 1
+  }
+  return out
+}
+
+func clarityHas(_ chars: [Character], _ at: Int, _ word: String) -> Bool {
+  var i = at
+  for c in word.characters {
+    if i >= chars.count || chars[i] != c { return false }
+    i = i + 1
+  }
+  return true
+}
+
+/// How many of `raw`'s characters are the link (`trimUrlTrailingPunctuation`): sentence punctuation after it goes, a
+/// closing bracket only when unbalanced.
+public func clarityTrimmedLength(_ raw: [Character]) -> Int {
+  var end = raw.count
+  while end > 0 {
+    let c = raw[end - 1]
+    if c == ")" || c == "]" {
+      let opener: Character = c == ")" ? "(" : "["
+      var closes = 0
+      var opens = 0
+      var i = 0
+      while i < end {
+        if raw[i] == c { closes = closes + 1 }
+        if raw[i] == opener { opens = opens + 1 }
+        i = i + 1
+      }
+      if closes <= opens { break }
+    } else if !".,;:!?\"'’”»".contains("\(c)") {
+      break
+    }
+    end = end - 1
+  }
+  return end
+}
+
+/// A link with a scheme, so it can be opened (`toOpenableUrl`): one written without gets `https://`.
+public func openableURL(_ url: String) -> String {
+  let lower = url.lowercased()
+  if lower.hasPrefix("http://") || lower.hasPrefix("https://") { return url }
+  return "https://\(url)"
+}
+
+/// A link as X shows it (`displayUrl`): no scheme, no leading `www.`, no lone trailing `/`, cut to `max` characters with
+/// "…" when longer. The link still opens its whole address.
+public func displayURL(_ url: String, max: Int = clarityDisplayURLLength) -> String {
+  var shown = url
+  let lower = shown.lowercased()
+  if lower.hasPrefix("https://") {
+    shown = String(shown.dropFirst(8))
+  } else if lower.hasPrefix("http://") {
+    shown = String(shown.dropFirst(7))
+  }
+  if shown.lowercased().hasPrefix("www.") { shown = String(shown.dropFirst(4)) }
+  let chars = shown.characters
+  var slash = -1
+  var i = 0
+  while i < chars.count {
+    if chars[i] == "/" {
+      slash = i
+      break
+    }
+    i = i + 1
+  }
+  if slash != -1 && slash == chars.count - 1 { shown = String(shown.dropLast()) }
+  let kept = shown.characters
+  if kept.count > max { return claritySpan(kept, 0, max - 1) + "…" }
+  return shown
+}
+
+/// The link `chars[start..<end]` as matched, read back (`linkFromMatch` and `findLinks`): trimmed, opened, shown.
+func clarityLink(_ chars: [Character], _ start: Int, _ end: Int) -> ClarityLink? {
+  var raw: [Character] = []
+  var i = start
+  while i < end {
+    raw.append(chars[i])
+    i = i + 1
+  }
+  let kept = clarityTrimmedLength(raw)
+  if kept == 0 { return none }
+  let url = claritySpan(chars, start, start + kept)
+  return ClarityLink(start: start, end: start + kept, url: url, href: openableURL(url), display: displayURL(url))
+}
+
+/// Where a run of non-whitespace from `at` ends.
+func clarityRunEnd(_ chars: [Character], _ at: Int) -> Int {
+  var end = at
+  while end < chars.count && !chars[end].isWhitespace { end = end + 1 }
+  return end
+}
+
+/// Whether `chars[start..<end]` is a host label: 1 to 63 characters, starting and ending with a letter or digit.
+func clarityValidLabel(_ chars: [Character], _ start: Int, _ end: Int) -> Bool {
+  let length = end - start
+  return length >= 1 && length <= 63 && clarityAlnum(chars[start]) && clarityAlnum(chars[end - 1])
+}
+
+/// Whether `chars[start..<end]` can be the pattern's last label: 2 to 63 ASCII letters, not followed by `@` or `_`.
+func clarityTLDShaped(_ chars: [Character], _ start: Int, _ end: Int) -> Bool {
+  let length = end - start
+  if length < 2 || length > 63 { return false }
+  var j = start
+  while j < end {
+    if !clarityLetter(chars[j]) { return false }
+    j = j + 1
+  }
+  return end >= chars.count || (chars[end] != "@" && chars[end] != "_")
+}
+
+/// A bare domain starting at `at` (the pattern's `(?:LABEL\.)+[A-Za-z]{2,63}(?![A-Za-z0-9@_-])(?:[/?#]\S*)?`), as
+/// `linkFromMatch` reads it.
+func clarityDomainAt(_ chars: [Character], _ at: Int) -> ClarityLinkMatch? {
+  let n = chars.count
+  // The host's labels: maximal runs of label characters, one dot between them.
+  var starts: [Int] = []
+  var ends: [Int] = []
+  var p = at
+  while p < n && clarityLabelChar(chars[p]) {
+    let s = p
+    while p < n && clarityLabelChar(chars[p]) { p = p + 1 }
+    starts.append(s)
+    ends.append(p)
+    if p + 1 < n && chars[p] == "." && clarityLabelChar(chars[p + 1]) {
+      p = p + 1
+    } else {
+      break
+    }
+  }
+  let k = starts.count
+  if k < 2 { return none }
+  // The most labels the pattern can take: every one before the last a valid label, the last letters only.
+  var count = k - 1
+  var labelsValid = 0
+  while labelsValid < k && clarityValidLabel(chars, starts[labelsValid], ends[labelsValid]) { labelsValid = labelsValid + 1 }
+  if count > labelsValid { count = labelsValid }
+  while count >= 1 && !clarityTLDShaped(chars, starts[count], ends[count]) { count = count - 1 }
+  if count < 1 { return none }
+  let hostEnd = ends[count]
+  var end = hostEnd
+  let hasPath = hostEnd < n && "/?#".contains("\(chars[hostEnd])")
+  if hasPath { end = clarityRunEnd(chars, hostEnd) }
+  if isLinkTLD(claritySpan(chars, starts[count], ends[count])) {
+    return ClarityLinkMatch(consumed: end, link: clarityLink(chars, at, end))
+  }
+  // A path belongs to the host as written; without one, the shorter host its labels allow.
+  if !hasPath {
+    var shorter = count - 1
+    while shorter >= 1 {
+      if isLinkTLD(claritySpan(chars, starts[shorter], ends[shorter])) {
+        return ClarityLinkMatch(consumed: end, link: clarityLink(chars, at, ends[shorter]))
+      }
+      shorter = shorter - 1
+    }
+  }
+  return ClarityLinkMatch(consumed: end, link: none)
+}
+
+/// The pattern at index `at` (`linkPatternSource`'s alternation tried there): a URL or `www.` host starting at `at`, else
+/// a bare domain at the start of the text or after a boundary character at `at`. `schemeless: false` finds only links
+/// with a scheme.
+public func clarityLinkAt(_ chars: [Character], _ at: Int, schemeless: Bool = true) -> ClarityLinkMatch? {
+  let n = chars.count
+  if at >= n { return none }
+  var rest = -1
+  if clarityHas(chars, at, "https://") {
+    rest = at + 8
+  } else if clarityHas(chars, at, "http://") {
+    rest = at + 7
+  } else if schemeless && clarityHas(chars, at, "www.") {
+    rest = at + 4
+  }
+  if rest >= 0 && rest < n && !chars[rest].isWhitespace {
+    let end = clarityRunEnd(chars, rest)
+    return ClarityLinkMatch(consumed: end, link: clarityLink(chars, at, end))
+  }
+  if !schemeless { return none }
+  // Never a `www.` host: the alternative above takes any (`www.httpbin.test`) where it starts.
+  if at == 0 && !clarityHas(chars, 0, "www."), let found = clarityDomainAt(chars, 0) { return found }
+  if clarityLinkBoundary(chars[at]) && !clarityHas(chars, at + 1, "www."), let found = clarityDomainAt(chars, at + 1) {
+    return found
+  }
+  return none
+}
+
+/// Every link in `text`, in reading order (`findLinks`).
+public func findLinks(_ text: String, schemeless: Bool = true) -> [ClarityLink] {
+  let chars = text.characters
+  var out: [ClarityLink] = []
+  var p = 0
+  while p < chars.count {
+    if let found = clarityLinkAt(chars, p, schemeless: schemeless) {
+      if let link = found.link { out.append(link) }
+      p = found.consumed
+    } else {
+      p = p + 1
+    }
+  }
+  return out
+}
