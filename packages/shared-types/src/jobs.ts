@@ -29,13 +29,7 @@ export type JobEmploymentType =
  * `JOB_SENIORITY_LEVELS` in `@clarity.surf/sdk/vocabularies`.
  */
 export type JobSeniority =
-  | 'intern'
-  | 'entry'
-  | 'mid'
-  | 'senior'
-  | 'lead'
-  | 'director'
-  | 'executive';
+  'intern' | 'entry' | 'mid' | 'senior' | 'lead' | 'director' | 'executive';
 
 /** Normalized `schema.org/MonetaryAmount.unitText`. */
 export type JobSalaryInterval = 'hour' | 'day' | 'week' | 'month' | 'year';
@@ -319,12 +313,7 @@ export interface JobSearchResponse {
 }
 
 export type JobReportReason =
-  | 'scam'
-  | 'already_filled'
-  | 'duplicate'
-  | 'misleading'
-  | 'discriminatory'
-  | 'other';
+  'scam' | 'already_filled' | 'duplicate' | 'misleading' | 'discriminatory' | 'other';
 
 /**
  * A reader's report about a listing. Clarity stores no reporter identity, and a
