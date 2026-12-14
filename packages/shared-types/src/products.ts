@@ -29,11 +29,7 @@ export interface ProductMoney {
 
 /** Whether an offer can be had now. `unknown` is a real answer. */
 export type ProductAvailability =
-  | 'in_stock'
-  | 'out_of_stock'
-  | 'preorder'
-  | 'unavailable'
-  | 'unknown';
+  'in_stock' | 'out_of_stock' | 'preorder' | 'unavailable' | 'unknown';
 
 /** What an offer is: sold on Mercaria, a retailer's page, a tracked one, or a seen price. */
 export type ProductOfferKind = 'native' | 'external' | 'affiliate' | 'informational';

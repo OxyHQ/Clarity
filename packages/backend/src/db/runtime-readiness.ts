@@ -5,9 +5,7 @@ import { runtimeState } from './schema/index.js';
 import { hasExactClarityServiceConfiguration } from '../lib/clarity-service-auth.js';
 
 export type RuntimeNotReadyReason =
-  | 'database_unavailable'
-  | 'postgres_cutover_unattested'
-  | 'clarity_service_identity_unconfigured';
+  'database_unavailable' | 'postgres_cutover_unattested' | 'clarity_service_identity_unconfigured';
 
 export type RuntimeReadiness = { ready: true } | { ready: false; reason: RuntimeNotReadyReason };
 

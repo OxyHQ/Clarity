@@ -1,69 +1,16 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.5.15/schema.json",
-  "vcs": {
-    "enabled": true,
-    "clientKind": "git",
-    "useIgnoreFile": true,
-    "defaultBranch": "main"
-  },
-  "files": {
-    "ignoreUnknown": true,
-    "includes": [
-      "**",
-      "!**/node_modules",
-      "!.worktrees",
-      "!**/dist",
-      "!**/coverage",
-      "!**/.expo",
-      "!**/.next",
-      "!**/drizzle/meta",
-      "!**/*.generated.*",
-      "!docs/audits",
-      "!packages/frontend/assets"
-    ]
-  },
-  "formatter": {
-    "enabled": true,
-    "indentStyle": "space",
-    "indentWidth": 2,
-    "lineWidth": 100,
-    "lineEnding": "lf"
-  },
-  "javascript": {
-    "formatter": {
-      "quoteStyle": "single",
-      "jsxQuoteStyle": "double",
-      "semicolons": "always",
-      "trailingCommas": "all",
-      "arrowParentheses": "always",
-      "bracketSpacing": true
-    }
-  },
-  "json": {
-    "formatter": {
-      "trailingCommas": "none"
-    }
-  },
-  "css": {
-    "parser": {
-      "tailwindDirectives": true
-    }
-  },
-  "assist": {
-    "enabled": true,
-    "actions": {
-      "source": {
-        "organizeImports": "off"
-      }
-    }
-  },
+  "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
+  "extends": ["@oxy.so/doctor/biome"],
+  // The base's files.includes are concatenated with these: only Clarity's own exclusions.
+  "files": { "includes": ["!docs/audits", "!packages/frontend/assets"] },
+  // Biome 2.6 added Markdown and YAML formatters. Neither was ever formatted here (they
+  // re-pad Markdown tables and re-quote workflow strings); turning them on is its own change.
+  "markdown": { "formatter": { "enabled": false } },
+  "yaml": { "formatter": { "enabled": false } },
+  "css": { "parser": { "tailwindDirectives": true } },
   "linter": {
-    "enabled": true,
     "rules": {
-      "preset": "recommended",
-      "a11y": {
-        "noStaticElementInteractions": "warn"
-      },
+      "a11y": { "noStaticElementInteractions": "warn" },
       "complexity": {
         "noUselessFragments": "warn",
         "noUselessStringRaw": "warn",
@@ -72,15 +19,27 @@
         "useOptionalChain": "warn"
       },
       "correctness": {
+        // Bloom's buttons and menu items render their children inside their own <Text>,
+        // and <title> inside expo-router's <Head> is the web document's head.
+        "noReactNativeRawText": {
+          "level": "error",
+          "options": {
+            "skip": [
+              "Button",
+              "LinkButton",
+              "DropdownMenuItem",
+              "DropdownMenuCheckboxItem",
+              "title"
+            ]
+          }
+        },
         "noUnusedFunctionParameters": "warn",
         "noUnusedImports": "warn",
         "noUnusedVariables": "warn",
         "useExhaustiveDependencies": "warn",
         "useParseIntRadix": "warn"
       },
-      "security": {
-        "noDangerouslySetInnerHtml": "warn"
-      },
+      "security": { "noDangerouslySetInnerHtml": "warn" },
       "style": {
         "noNonNullAssertion": "warn",
         "useConst": "warn",
@@ -102,6 +61,17 @@
     }
   },
   "overrides": [
+    {
+      "includes": ["**/__tests__/**"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            // New in Biome 2.6; baselined at the bump, tighten in a follow-up
+            "noComponentHookFactories": "warn"
+          }
+        }
+      }
+    },
     {
       "includes": ["packages/backend/src/**"],
       "linter": {

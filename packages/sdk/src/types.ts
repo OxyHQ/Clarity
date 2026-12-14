@@ -11,13 +11,7 @@ import type {
 
 export type SearchMode = 'lexical' | 'semantic' | 'hybrid';
 export type DocumentStatus =
-  | 'discovered'
-  | 'fetching'
-  | 'extracted'
-  | 'indexed'
-  | 'blocked'
-  | 'failed'
-  | 'removed';
+  'discovered' | 'fetching' | 'extracted' | 'indexed' | 'blocked' | 'failed' | 'removed';
 export type DocumentType =
   | 'page'
   | 'article'
@@ -37,12 +31,7 @@ export type DocumentType =
  * `clarity.jobs` is employment. Crawl and index work is `clarity.operations`.
  */
 export type OperationStatus =
-  | 'queued'
-  | 'running'
-  | 'succeeded'
-  | 'partial'
-  | 'failed'
-  | 'cancelled';
+  'queued' | 'running' | 'succeeded' | 'partial' | 'failed' | 'cancelled';
 
 export interface RequestOptions {
   signal?: AbortSignal;
@@ -484,12 +473,7 @@ export interface JobIngestResult {
 }
 
 export type JobReportReason =
-  | 'scam'
-  | 'already_filled'
-  | 'duplicate'
-  | 'misleading'
-  | 'discriminatory'
-  | 'other';
+  'scam' | 'already_filled' | 'duplicate' | 'misleading' | 'discriminatory' | 'other';
 
 /**
  * A reader's report about a listing. Clarity stores no reporter identity, and a
@@ -619,11 +603,7 @@ export interface ProductMoney {
 }
 
 export type ProductAvailability =
-  | 'in_stock'
-  | 'out_of_stock'
-  | 'preorder'
-  | 'unavailable'
-  | 'unknown';
+  'in_stock' | 'out_of_stock' | 'preorder' | 'unavailable' | 'unknown';
 
 export type ProductOfferKind = 'native' | 'external' | 'affiliate' | 'informational';
 

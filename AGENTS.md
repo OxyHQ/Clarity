@@ -4,14 +4,20 @@ Clarity is an Expo search product plus an Express product API; its assistant is 
 
 ## Commands
 
+| Command | Does |
+|---|---|
+| `bun run lint` | Read-only style and lint checks. |
+| `bun run format` | Writes formatting. |
+| `bun run typecheck` | Type checks. |
+| `bun run test` | Tests. |
+| `bun run check` | What CI runs: lint, typecheck and test together, never modifying files. |
+
+`bun run test` runs the backend under vitest and under Bun (`test:bun`), the production runtime; its PostgreSQL suites run only with `TEST_DATABASE_URL` set. CI also migrates `clarity_ci`, builds the API and boots it:
+
 ```bash
 bun install --frozen-lockfile
-bun run lint                                 # Biome check; CI runs bunx biome ci .
 bun run lint:fix                             # safe fixes + formatting
-bun run --filter @clarity/backend test       # vitest
-bun run --filter @clarity/backend test:bun   # unit suite under Bun, the production runtime
 bun run build:backend
-bun run doctor:oxy && bun run i18n:check     # Oxy dependency and i18n gates
 TEST_DATABASE_URL=postgresql://.../clarity_ci bun run check:backend-entrypoints
 ```
 
@@ -55,7 +61,7 @@ Ask first: changing an Oxy/Alia/Kaana ownership boundary (see `docs/first-party-
 
 ## Testing
 
-Run lint, the backend `test` and `test:bun` suites for backend changes; `architecture-gates.test.ts` is the forbidden-dependency gate. Done means lint and tests green and CI passing. Gate-writing guidance: [gate-writing](https://github.com/OxyHQ/oxy/blob/main/docs/engineering/gate-writing.md).
+Run `bun run check`; `architecture-gates.test.ts` is the forbidden-dependency gate. Done means `check` green and CI passing. Gate-writing guidance: [gate-writing](https://github.com/OxyHQ/oxy/blob/main/docs/engineering/gate-writing.md).
 
 ## PRs and commits
 

@@ -53,8 +53,7 @@ unattested cutover.
 ## 5. Validate
 
 ```bash
-bun run lint            # Biome (lint + format check), whole repo — CI runs `bunx biome ci .`
-bun run --filter @clarity/backend test
+bun run check           # what CI runs: lint, typecheck, tests and the repo's validators
 bun run build:backend
 ```
 
