@@ -1,2 +1,5 @@
 # Biome formatting (chore: adopt Biome 2.5.15)
 a8bde6250822c62904ebda1fa5c0978abcb214c7
+
+# Biome formatting (style: format with Biome 2.6.11, squashed into #290)
+da93a6a758a3e8e6f79a5a3364dcb23f0b3b3a9a
