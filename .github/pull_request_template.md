@@ -14,7 +14,5 @@
 
 ## Checklist
 
-- [ ] TypeScript compiles (`tsc --noEmit`)
-- [ ] Tests pass (`bun run --filter @clarity/backend test`)
+- [ ] `bun run check` passes (lint, typecheck, tests)
 - [ ] No provider names exposed in UI, errors, or API responses
-- [ ] Lint passes

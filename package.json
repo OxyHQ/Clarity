@@ -7,7 +7,7 @@
   "workspaces": [
     "packages/*"
   ],
-  "packageManager": "bun@1.4.3",
+  "packageManager": "bun@1.4.5",
   "scripts": {
     "prepare": "node scripts/install-git-hooks.mjs || true",
     "verify": "bun scripts/pre-push.mjs --all",
@@ -28,6 +28,12 @@
     "doctor:oxy": "oxy-doctor --ci",
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
+    "typecheck": "bun run build:shared-types && bun run --filter @clarity/backend typecheck && bun run --filter @clarity.surf/sdk typecheck && bun run build:sdk && bun run --filter @clarity/frontend typecheck",
+    "test": "bun run --filter @clarity.surf/sdk test && bun run --filter @clarity/backend test && bun run --filter @clarity/backend test:bun && bun run --filter @clarity/frontend test",
+    "test:worker": "node --test scripts/frontend-worker.test.mjs",
+    "check": "bun run validate:ci && bun run validate:android-autolinking && bun run i18n:check && bun run doctor:oxy && bun run lint && bun run --filter @clarity/backend db:check-locks && bun run typecheck && bun run test",
+    "validate:ci": "bash -n .github/scripts/*.sh && bash .github/scripts/test-deploy-scope.sh && bash .github/scripts/test-ci-complete.sh",
+    "validate:android-autolinking": "node scripts/check-android-autolinking.mjs",
     "android": "bun run --filter @clarity/frontend android",
     "ios": "bun run --filter @clarity/frontend ios",
     "web": "bun run --filter @clarity/frontend web"
@@ -42,8 +48,8 @@
   ],
   "author": "",
   "devDependencies": {
-    "@biomejs/biome": "2.5.15",
-    "@oxy.so/doctor": "1.10.1",
+    "@biomejs/biome": "2.6.11",
+    "@oxy.so/doctor": "1.11.0",
     "typescript": "~6.0.3"
   },
   "overrides": {

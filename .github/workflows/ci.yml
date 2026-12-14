@@ -67,8 +67,8 @@ jobs:
   # same-repository pull requests (and merge_group, should a queue be added)
   # only. Push runs stay hosted, because deploy.yml and deploy-aws.yml trust a
   # push run that concluded `success`. Unset, every job runs hosted as before
-  # and none of these takes a runner. Set, Lint & Test and Build frontend (both
-  # run a full typecheck) run on the self-hosted seldon-ci pool; a lane still
+  # and none of these takes a runner. Set, Lint & Test and Build frontend (the full
+  # typecheck and the web export) run on the self-hosted seldon-ci pool; a lane still
   # queued 3 minutes after it was created gets its hosted twin (the `-hosted`
   # jobs), the lane that starts first wins and the finish job cancels the other
   # through its job-level concurrency group. A Seldon lane that fails, whatever
@@ -145,15 +145,6 @@ jobs:
         uses: OxyHQ/oxy/.github/actions/reviewed-image@main
         with:
           phase: check
-      # Which commit the deploys release and whether the web app changed
-      # (deploy.yml, deploy-aws.yml), and what CI complete accepts, driven both
-      # ways on fixtures.
-      - name: Prove the deploy scope and CI complete decisions
-        run: |
-          bash -n .github/scripts/*.sh
-          bash .github/scripts/test-deploy-scope.sh
-          bash .github/scripts/test-ci-complete.sh
-
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
@@ -165,61 +156,8 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Verify Android device session module autolinking
-        run: |
-          node -e '
-            const { createRequire } = require("node:module");
-            const { resolve } = require("node:path");
-            const fromApp = createRequire(resolve("packages/frontend/package.json"));
-            const expected = fromApp("./package.json").dependencies?.["@oxy.so/services"];
-            const installed = fromApp("@oxy.so/services/package.json").version;
-            if (typeof expected !== "string" || expected !== installed) {
-              console.error("Installed Oxy Services does not match the app declaration");
-              process.exit(1);
-            }
-          '
-          bun run oxy-doctor-expo-android --project-root=packages/frontend \
-            --require-source=SharedDeviceSessionPublish.kt \
-            --require-source=SharedDeviceSessionSweep.kt \
-            --require-source=OxyDeviceSessionStore.kt
-
-      # Translation keys follow ADR 0055: nested identifier segments under a
-      # namespace, and no key in a translation that English lacks.
-      - name: Translation key convention
-        run: bun run i18n:check
-
-      # One copy of every package one version can serve and of every package
-      # that must be single (@oxy.so/*, react, expo, ...), Oxy releases inside
-      # their upgrade window, and the native peers @oxy.so/services requires.
-      - name: Oxy dependency health (oxy-doctor)
-        run: bun run doctor:oxy
-
-      - name: Lint and format check (Biome)
-        run: bunx biome ci .
-
-      # Every Oxy app shares ONE Postgres, so a migration that holds an ACCESS
-      # EXCLUSIVE lock on a table read per request while it backfills or builds
-      # an index stalls every product on it (oxy, 2026-10-16). The rules are
-      # oxy's MIGRATION-CONTRACT.md ("Every migration keeps its locks short"),
-      # checked by @oxy.so/db's own gate for every migration after 0030; the
-      # hot tables are the ones a search request reads or writes. A reviewed
-      # exception says why in its file: `-- oxy:lock-review=<reason>`.
-      - name: Check migration locks
-        run: bun run --filter @clarity/backend db:check-locks
-
-      # The API is bundled with esbuild, which strips types without checking
-      # them, so a type error reached main unnoticed until this step existed.
-      # The backend resolves @clarity/shared-types from its built dist.
-      - name: Typecheck API and SDK
-        run: |
-          bun run build:shared-types
-          bun run --filter @clarity/backend typecheck
-          bun run --filter @clarity.surf/sdk typecheck
-
-      # The SDK's suite gates its npm release, which runs no tests of its own.
-      - name: Test SDK
-        run: bun run --filter @clarity.surf/sdk test
-
+      # Before `bun run check`: the PostgreSQL suites in `bun run test` read this
+      # migrated database (they skip when TEST_DATABASE_URL is unset, as locally).
       - name: Validate and apply PostgreSQL migrations
         env:
           DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
@@ -231,20 +169,38 @@ jobs:
           bun run --filter @clarity/backend db:migrate -- --target-database=clarity_ci --phase=post
           bun run --filter @clarity/backend db:migrate -- --target-database=clarity_ci --phase=post
 
-      - name: Run API tests
-        run: bun run --filter @clarity/backend test
-
-      # Production runs the backend on Bun (packages/backend/Dockerfile), so the
-      # unit suite also runs under Bun's runtime and test runner, not only under
-      # vitest on Node. `--isolate` gives each file its own module registry, as
-      # vitest does. The *.postgres / *-integration suites stay on vitest
-      # (vi.hoisted, importOriginal, shared-database serialisation); the image
-      # smoke covers PostgreSQL under Bun.
-      - name: Run API tests under Bun
-        run: bun run --filter @clarity/backend test:bun
-
-      - name: Run frontend tests
-        run: bun run --filter @clarity/frontend test
+      # `bun run check`, in this order:
+      #  - validate:ci: which commit the deploys release and whether the web app
+      #    changed (deploy.yml, deploy-aws.yml), and what CI complete accepts,
+      #    driven both ways on fixtures.
+      #  - validate:android-autolinking: the installed Oxy Services is the one the
+      #    app declares, and the device session module's Kotlin sources autolink.
+      #  - i18n:check: translation keys follow ADR 0055 (nested identifier
+      #    segments under a namespace, no key a translation has that English lacks).
+      #  - doctor:oxy: one copy of every package one version can serve and of every
+      #    package that must be single (@oxy.so/*, react, expo, ...), Oxy releases
+      #    inside their upgrade window, and the native peers @oxy.so/services needs.
+      #  - lint: Biome over the whole repository, read-only.
+      #  - db:check-locks: every Oxy app shares ONE Postgres, so a migration that
+      #    holds an ACCESS EXCLUSIVE lock on a table read per request while it
+      #    backfills or builds an index stalls every product on it (oxy,
+      #    2026-10-16). The rules are oxy's MIGRATION-CONTRACT.md ("Every migration
+      #    keeps its locks short"), checked by @oxy.so/db's own gate for every
+      #    migration after 0030; the hot tables are the ones a search request reads
+      #    or writes. A reviewed exception says why in its file:
+      #    `-- oxy:lock-review=<reason>`.
+      #  - typecheck: API, SDK and frontend. The API is bundled with esbuild and
+      #    `expo export` transpiles with Babel; neither checks types, so a type error
+      #    reached main unnoticed until this existed. It builds shared-types and the
+      #    SDK first, whose dist the others resolve.
+      #  - test: the SDK's suite (it gates its npm release, which runs no tests of
+      #    its own); the API's under vitest and again under Bun, the production
+      #    runtime (packages/backend/Dockerfile; `--isolate` gives each file its own
+      #    module registry, as vitest does; the *.postgres / *-integration suites
+      #    stay on vitest and the image smoke covers PostgreSQL under Bun); the
+      #    frontend's.
+      - name: Check (validators, i18n, oxy-doctor, Biome, migration locks, typecheck, tests)
+        run: bun run check
 
       # A step here rather than its own job: the build is seconds of work and a
       # separate job paid a full runner setup and install for it.
@@ -419,13 +375,8 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      # `expo export` transpiles with Babel and never type-checks.
-      - name: Typecheck frontend
-        run: |
-          bun run build:shared-types
-          bun run build:sdk
-          bun run --filter @clarity/frontend typecheck
-
+      # `expo export` transpiles with Babel and never type-checks: Lint & Test
+      # typechecks the frontend (`bun run typecheck`, inside `bun run check`).
       - name: Build frontend
         run: bun run build:frontend
 
