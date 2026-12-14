@@ -5,7 +5,8 @@ import { and, eq } from 'drizzle-orm';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { closePostgres, connectPostgres, getDb } from '../../../db/index.js';
-import { crawlJobs, crawlPages, searchDocuments } from '../../../db/schema/index.js';
+import { imageKey } from '../../../search/image-cache.js';
+import { crawlJobs, crawlPages, searchDocuments, imageCache } from '../../../db/schema/index.js';
 import type { ClarityResourcePrincipal } from '../../../middleware/resource-auth.js';
 
 let principal: Extract<ClarityResourcePrincipal, { kind: 'service' }>;
@@ -100,6 +101,27 @@ suite('resolve queue ownership on PostgreSQL and HTTP', () => {
     expect(result.data[1]).toEqual(result.data[0]);
     expect(result.data[2].status).toBe('queued');
   });
+  it('keeps the document but does not advertise an image known to be unavailable', async () => {
+    const imageUrl = 'https://resolve-test.example/' + crypto.randomUUID() + '.png';
+    const key = imageKey(imageUrl);
+    await getDb().insert(imageCache).values({ key, sourceUrl: imageUrl, status: 'missing' });
+    try {
+      await getDb().insert(searchDocuments).values({
+        id: crypto.randomUUID(),
+        canonicalUrl: urls[0],
+        requestedUrl: urls[0],
+        status: 'indexed',
+        title: 'Winter soup',
+        imageUrl,
+      });
+      const result = await bodyOf(await resolve([urls[0]], 0, undefined, false));
+      expect(result.data[0].document?.title).toBe('Winter soup');
+      expect(result.data[0].document).not.toHaveProperty('imageUrl');
+    } finally {
+      await getDb().delete(imageCache).where(eq(imageCache.key, key));
+    }
+  });
+
   it('concurrent overlapping reads reuse each pending URL across API replicas', async () => {
     const { scopes: _externalScopes, ...identity } = principal;
     principal = { ...identity, authority: 'first_party' };
