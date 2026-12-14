@@ -29,6 +29,7 @@ export const documentCardColumns = cardColumns;
 
 // A result shows no structured data; only news reads it, for legacy rows.
 const { structuredData: _structuredData, ...resultColumns } = cardColumns;
+export const documentSummaryColumns = resultColumns;
 
 /**
  * Card columns plus the start of the page text, enough for a result's snippet

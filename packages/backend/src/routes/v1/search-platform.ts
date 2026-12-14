@@ -43,7 +43,8 @@ import {
   documentIdsByUrl,
   iconHostsOf,
   publicDocument,
-  type DocumentRow,
+  type DocumentCardRow,
+  documentSummaryColumns,
 } from '../../search/public-document.js';
 import { warmDocumentImages } from '../../search/image-cache.js';
 import { urlDocument } from '../../search/url-title.js';
@@ -96,7 +97,10 @@ router.use(authenticateResource);
 router.use(requireResourceRequestRate);
 
 const urlsSchema = z.object({ urls: z.array(publicUrlSchema).min(1).max(50) });
-const resolveSchema = urlsSchema.extend({ waitMs: z.number().int().min(0).max(10_000).optional() });
+const resolveSchema = urlsSchema.extend({
+  includeContent: z.boolean().optional(),
+  waitMs: z.number().int().min(0).max(10_000).optional(),
+});
 const createSiteSchema = z.object({
   origin: z.string().url().max(MAX_URL_LENGTH),
   verifiedDomainId: z.string().min(1),
@@ -231,7 +235,7 @@ async function recentCrawlEndings(
 const FALLBACK_REFRESH_MS = 24 * 60 * 60 * 1000;
 
 /** A document whose title came from oEmbed or the Wayback Machine, older than a day. */
-function isStaleFallback(document: DocumentRow | undefined): boolean {
+function isStaleFallback(document: DocumentCardRow | undefined): boolean {
   if (!document?.fetchedAt) return false;
   const evidence = document.fieldEvidence as Record<string, { source?: string } | undefined>;
   const source = evidence?.title?.source;
@@ -256,25 +260,37 @@ const TERMINAL_OPERATIONS: ReadonlySet<string> = new Set([
  * older crawls stored bot interstitials that way, and a card needs a title, so
  * the URL is crawled again. Exported for its Postgres suite.
  */
-export async function fetchedDocuments(urls: readonly string[]): Promise<Map<string, DocumentRow>> {
-  const [rows, recorded] = await Promise.all([
-    getDb().select().from(searchDocuments).where(answeredToAny(urls)),
-    documentIdsByUrl(getDb(), urls),
-  ]);
-  const fetched = await withPageText(
-    getDb(),
-    rows.filter((row) => row.status !== 'discovered' && row.title),
-  );
-  const byUrl = new Map<string, DocumentRow>();
-  for (const url of urls) {
-    const row =
-      fetched.find((candidate) => candidate.id === recorded.get(url)) ??
-      fetched.find(
-        (candidate) =>
-          candidate.canonicalUrl === url ||
-          candidate.requestedUrl === url ||
-          candidate.finalUrl === url,
+export async function fetchedDocuments(
+  urls: readonly string[],
+  includeContent = true,
+): Promise<Map<string, DocumentCardRow>> {
+  const db = getDb();
+  const where = answeredToAny(urls);
+  const usable = (row: DocumentCardRow) => row.status !== 'discovered' && row.title?.trim();
+  async function loadRows(): Promise<DocumentCardRow[]> {
+    if (!includeContent) {
+      return (await db.select(documentSummaryColumns).from(searchDocuments).where(where)).filter(
+        usable,
       );
+    }
+    const rows = await db
+      .select({ ...documentSummaryColumns, mainContent: searchDocuments.mainContent })
+      .from(searchDocuments)
+      .where(where);
+    return withPageText(db, rows.filter(usable));
+  }
+  const [fetched, recorded] = await Promise.all([loadRows(), documentIdsByUrl(db, urls)]);
+  const byId = new Map(fetched.map((row) => [row.id, row]));
+  const byAddress = new Map<string, DocumentCardRow>();
+  for (const row of fetched) {
+    for (const address of [row.canonicalUrl, row.requestedUrl, row.finalUrl]) {
+      if (address && !byAddress.has(address)) byAddress.set(address, row);
+    }
+  }
+  const byUrl = new Map<string, DocumentCardRow>();
+  for (const url of urls) {
+    const id = recorded.get(url);
+    const row = (id ? byId.get(id) : undefined) ?? byAddress.get(url);
     if (row) byUrl.set(url, row);
   }
   return byUrl;
@@ -284,7 +300,7 @@ router.post('/resolve', requireResourceScope('clarity:index'), async (req, res) 
   const input = parse(resolveSchema, req, res);
   if (!input) return;
   const { urls } = input;
-  let byUrl = await fetchedDocuments(urls);
+  const byUrl = await fetchedDocuments(urls, input.includeContent);
   const unfetched = [...new Set(urls.filter((url) => !byUrl.has(url)))];
   const stale = [...new Set(urls.filter((url) => isStaleFallback(byUrl.get(url))))];
   const failed = req.resourcePrincipal
@@ -331,7 +347,11 @@ router.post('/resolve', requireResourceScope('clarity:index'), async (req, res) 
       .where(inArray(crawlJobs.id, [...statuses.keys()]));
     for (const operation of current) statuses.set(operation.id, operation.status);
   }
-  if (input.waitMs) byUrl = await fetchedDocuments(urls);
+  if (input.waitMs && operations.size) {
+    for (const [url, row] of await fetchedDocuments([...operations.keys()], input.includeContent)) {
+      byUrl.set(url, row);
+    }
+  }
   const unfetchedStatus = (url: string) => {
     const ending = failed.get(url);
     if (ending) return ending.status;
@@ -342,8 +362,9 @@ router.post('/resolve', requireResourceScope('clarity:index'), async (req, res) 
       : 'failed';
   };
   const pending = urls.some((url) => !byUrl.has(url) && unfetchedStatus(url) === 'queued');
-  const icons = await iconHostsOf([...byUrl.values()]);
-  warmDocumentImages([...byUrl.values()]);
+  const documents = [...new Set(byUrl.values())];
+  const icons = await iconHostsOf(documents);
+  warmDocumentImages(documents);
   res.status(pending ? 202 : 200).json({
     data: urls.map((url) => {
       const document = byUrl.get(url);
