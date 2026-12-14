@@ -1,7 +1,46 @@
 import { describe, expect, it } from 'vitest';
-import { declaredIconUrl, extractDocument } from '../extractor.js';
+import { declaredIconUrl, extractDocument, isDeclared } from '../extractor.js';
 
 describe('extractDocument', () => {
+  it('keeps the first usable declaration, regardless of case, attribute or duplicates', () => {
+    const result = extractDocument(
+      `<head>
+      <meta property="twitter:title" content="Lower priority">
+      <meta property="og:title" content=" "><meta name="OG:TITLE" content="A recipe">
+      <meta property="TWITTER:description" content="Delicious">
+      <meta property="og:image" content="data:image/png;base64,abc">
+      <meta property="og:image" content="https://user@example.com/img">
+      <meta name="og:image" content="/soup.jpg">
+      <meta name="robots" content="index"><meta name="ROBOTS" content="noindex">
+    </head><body></body>`,
+      'https://example.com/a',
+    );
+    expect(result).toMatchObject({
+      title: 'A recipe',
+      description: 'Delicious',
+      imageUrl: 'https://example.com/soup.jpg',
+      noindex: true,
+    });
+    for (const key of ['title', 'description', 'imageUrl'])
+      expect(isDeclared(result.evidence[key])).toBe(true);
+  });
+
+  it('recovers short semantic articles without taking a tracking pixel or a hidden image', () => {
+    const result = extractDocument(
+      `<body><article><h1>A recipe for soup</h1>
+      <p>Prepare the vegetables and simmer over low heat for half an hour.</p>
+      <figure><img width="1" src="/pixel"><img hidden src="/ad"><img src="data:image/png,abc" data-src="/soup.jpg"></figure>
+      </article></body>`,
+      'https://example.com/a',
+    );
+    expect(result).toMatchObject({
+      title: 'A recipe for soup',
+      imageUrl: 'https://example.com/soup.jpg',
+    });
+    expect(result.description).toContain('Prepare the vegetables');
+    expect(isDeclared(result.evidence.imageUrl)).toBe(false);
+  });
+
   it('extracts canonical metadata, JSON-LD and readable content', () => {
     const result = extractDocument(
       `<!doctype html><html lang="es"><head>

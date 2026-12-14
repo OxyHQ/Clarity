@@ -32,11 +32,17 @@ let server: Server;
 let origin: string;
 const bodyOf = (response: globalThis.Response) =>
   response.json() as Promise<{ data: ResolveResult[] }>;
-const resolve = (requested: string[], waitMs = 0, key?: string) =>
+const resolve = (
+  requested: string[],
+  waitMs = 0,
+  key?: string,
+  includeContent?: boolean,
+  visible?: boolean,
+) =>
   fetch(`${origin}/resolve`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...(key ? { 'idempotency-key': key } : {}) },
-    body: JSON.stringify({ urls: requested, waitMs }),
+    body: JSON.stringify({ urls: requested, waitMs, includeContent, visible }),
   });
 
 suite('resolve queue ownership on PostgreSQL and HTTP', () => {
@@ -71,6 +77,28 @@ suite('resolve queue ownership on PostgreSQL and HTTP', () => {
     await getDb().delete(searchDocuments).where(eq(searchDocuments.canonicalUrl, urls[0]));
     await new Promise<void>((done) => server.close(() => done()));
     await closePostgres();
+  });
+  it('serves cards without the article body while preserving default reads and duplicate URLs', async () => {
+    const card = { title: 'Winter soup', description: 'A simple recipe' };
+    const mainContent = 'A long article. '.repeat(3000);
+    await getDb()
+      .insert(searchDocuments)
+      .values({
+        id: crypto.randomUUID(),
+        canonicalUrl: urls[0],
+        requestedUrl: urls[0],
+        status: 'indexed',
+        ...card,
+        mainContent,
+      });
+    const full = await bodyOf(await resolve([urls[0]]));
+    expect(full.data[0].document).toMatchObject({ ...card, content: mainContent });
+    const result = await bodyOf(await resolve([urls[0], urls[0], urls[1]], 1, undefined, false));
+    expect(result.data).toHaveLength(3);
+    expect(result.data[0].document).toMatchObject(card);
+    expect(result.data[0].document).not.toHaveProperty('content');
+    expect(result.data[1]).toEqual(result.data[0]);
+    expect(result.data[2].status).toBe('queued');
   });
   it('concurrent overlapping reads reuse each pending URL across API replicas', async () => {
     const { scopes: _externalScopes, ...identity } = principal;
@@ -211,6 +239,13 @@ suite('resolve queue ownership on PostgreSQL and HTTP', () => {
     await resolve([urls[0]], 50);
     expect((await priorities()).get(urls[0])).toBe(2);
     expect((await priorities()).get(urls[1])).toBe(1);
+
+    // A visible card asynchronously promoted without a wait reuses its job.
+    const queued = await bodyOf(await resolve([urls[1]]));
+    const visible = await resolve([urls[1]], 0, undefined, false, true);
+    expect(visible.status).toBe(202);
+    expect((await bodyOf(visible)).data[0].operationId).toBe(queued.data[0].operationId);
+    expect((await priorities()).get(urls[1])).toBe(2);
 
     // A later background resolve of the same URL does not demote it.
     await resolve([urls[0]]);

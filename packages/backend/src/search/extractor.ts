@@ -65,16 +65,21 @@ interface Found {
  * the body; an oEmbed answer (search/oembed.ts) slots in between the two, so
  * it only replaces those weaker sources (see {@link isDeclared}).
  */
-const TITLE_META = ['meta[property="og:title"]', 'meta[name="twitter:title"]'];
-const DESCRIPTION_META = ['meta[property="og:description"]', 'meta[name="twitter:description"]'];
+const TITLE_META = ['og:title', 'twitter:title'];
+const DESCRIPTION_META = ['og:description', 'twitter:description'];
 const IMAGE_META = [
-  'meta[property="og:image"]',
-  'meta[property="og:image:url"]',
-  'meta[property="og:image:secure_url"]',
-  'meta[name="twitter:image"]',
-  'meta[name="twitter:image:src"]',
+  'og:image',
+  'og:image:url',
+  'og:image:secure_url',
+  'twitter:image',
+  'twitter:image:src',
 ];
-const DECLARED_SELECTORS = new Set([...TITLE_META, ...DESCRIPTION_META, ...IMAGE_META]);
+const DECLARED_SELECTORS = new Set(
+  [...TITLE_META, ...DESCRIPTION_META, ...IMAGE_META].flatMap((key) => [
+    `meta[property="${key}"]`,
+    `meta[name="${key}"]`,
+  ]),
+);
 
 /** Whether a field came from what the page declares for sharing (OpenGraph, Twitter card, JSON-LD). */
 export function isDeclared(evidence: FieldEvidence | undefined): boolean {
@@ -99,38 +104,37 @@ export function extractDocument(html: string, finalUrl: string): ExtractedDocume
   // Everything the head states is read before Readability, which rewrites the
   // document it is given.
   const fromJsonLd = metadataFromStructuredData(jsonLd);
+  const meta = indexMeta(document);
   const publishedAt =
     fromJsonLd.publishedAt ??
-    plausibleDate(content(document, 'meta[property="article:published_time"]', 'content')) ??
-    plausibleDate(content(document, 'meta[itemprop="datePublished"]', 'content')) ??
-    plausibleDate(content(document, 'meta[name="date"]', 'content')) ??
+    plausibleDate(meta.first(['article:published_time'])?.value) ??
+    plausibleDate(meta.first(['datepublished'])?.value) ??
+    plausibleDate(meta.first(['date'])?.value) ??
     dateFromUrl(finalUrl);
   const modifiedAt =
-    fromJsonLd.modifiedAt ??
-    plausibleDate(content(document, 'meta[property="article:modified_time"]', 'content'));
-  const publisher =
-    fromJsonLd.publisher ??
-    content(document, 'meta[property="og:site_name"]', 'content')?.slice(0, 200);
+    fromJsonLd.modifiedAt ?? plausibleDate(meta.first(['article:modified_time'])?.value);
+  const publisher = fromJsonLd.publisher ?? meta.first(['og:site_name'])?.value.slice(0, 200);
   const authors = fromJsonLd.authors?.length
     ? fromJsonLd.authors
-    : cleanAuthors(
-        [
-          ...document.querySelectorAll('meta[property="article:author"]'),
-          ...document.querySelectorAll('meta[name="author"]'),
-        ].map((element) => ({ name: element.getAttribute('content') ?? '' })),
-      );
-  const declaredTitle = firstMeta(document, TITLE_META) ?? jsonLdField(fromJsonLd.title);
-  const declaredDescription =
-    firstMeta(document, DESCRIPTION_META) ?? jsonLdField(fromJsonLd.description);
-  const imageFound = firstMeta(document, IMAGE_META) ?? jsonLdField(fromJsonLd.image);
+    : cleanAuthors(meta.all(['article:author', 'author']).map(({ value }) => ({ name: value })));
+  const declaredTitle = meta.first(TITLE_META) ?? jsonLdField(fromJsonLd.title);
+  const declaredDescription = meta.first(DESCRIPTION_META) ?? jsonLdField(fromJsonLd.description);
+  const imageFound =
+    meta.first(IMAGE_META, finalUrl) ??
+    jsonLdField(absolute(fromJsonLd.image, finalUrl)) ??
+    meta.first(['image', 'thumbnailurl'], finalUrl) ??
+    articleImage(document, finalUrl);
   const titleElement = clean(document.querySelector('title')?.textContent);
-  const metaDescription = content(document, 'meta[name="description"]', 'content');
+  const metaDescription = meta.first(['description']);
+  const heading = declaredTitle || titleElement ? undefined : articleText(document, 'h1', 1);
+  const summary =
+    declaredDescription || metaDescription ? undefined : articleText(document, 'p', 40);
   const canonicalUrl = trustedCanonical(
     absolute(content(document, 'link[rel="canonical"]', 'href'), finalUrl),
-    absolute(content(document, 'meta[property="og:url"]', 'content'), finalUrl),
+    meta.first(['og:url'], finalUrl)?.value,
     finalUrl,
   );
-  const imageUrl = absolute(imageFound?.value, finalUrl);
+  const imageUrl = imageFound?.value;
   const faviconUrl = absolute(content(document, 'link[rel~="icon"]', 'href'), finalUrl);
   const oembedUrl = absolute(
     content(document, 'link[rel~="alternate"][type="application/json+oembed"]', 'href') ??
@@ -138,11 +142,12 @@ export function extractDocument(html: string, finalUrl: string): ExtractedDocume
     finalUrl,
   );
   const language = document.documentElement.getAttribute('lang') || undefined;
-  const robots =
-    `${content(document, 'meta[name="robots"]', 'content') || ''},${content(document, 'meta[name="googlebot"]', 'content') || ''}`
+  const robots = meta.all(['robots', 'googlebot']).flatMap(({ value }) =>
+    value
       .toLowerCase()
       .split(',')
-      .map((item) => item.trim());
+      .map((item) => item.trim()),
+  );
   const readable = readableContent(document);
   const title: Found | undefined =
     declaredTitle ??
@@ -151,18 +156,13 @@ export function extractDocument(html: string, finalUrl: string): ExtractedDocume
       : undefined) ??
     (titleElement
       ? { value: titleElement, evidence: { source: 'html', selector: 'title' } }
-      : undefined);
+      : heading);
   const description: Found | undefined =
     declaredDescription ??
-    (metaDescription
-      ? {
-          value: metaDescription,
-          evidence: { source: 'html', selector: 'meta[name="description"]' },
-        }
-      : undefined) ??
+    metaDescription ??
     (readable?.excerpt
       ? { value: readable.excerpt, evidence: { source: 'readability' } }
-      : undefined);
+      : summary);
   const stamp = (found: Found | undefined) =>
     found ? { ...found.evidence, extractedAt } : undefined;
   return {
@@ -271,9 +271,72 @@ function trustedCanonical(
   return host(a) === host(b) && path(a) === path(b) ? declared : undefined;
 }
 
-function firstMeta(document: Document, selectors: readonly string[]): Found | undefined {
-  for (const selector of selectors) {
-    const value = content(document, selector, 'content');
+// A single traversal retains repeated declarations in page order. Publishers
+// interchange name and property, and sometimes put an empty template first.
+function indexMeta(document: Document) {
+  const values = new Map<string, Found[]>();
+  for (const element of document.querySelectorAll('meta[content]')) {
+    const value = clean(element.getAttribute('content'));
+    if (!value || /^(?:null|undefined|\[object Object\])$/i.test(value)) continue;
+    for (const attribute of ['name', 'property', 'itemprop']) {
+      const key = element.getAttribute(attribute)?.trim().toLowerCase();
+      if (
+        !key ||
+        (attribute === 'itemprop' &&
+          !['image', 'thumbnailurl', 'description', 'datepublished'].includes(key))
+      )
+        continue;
+      const entries = values.get(key) ?? [];
+      entries.push({
+        value,
+        evidence: { source: 'html', selector: `meta[${attribute}="${key}"]` },
+      });
+      values.set(key, entries);
+    }
+  }
+  function first(keys: readonly string[], base?: string): Found | undefined {
+    for (const key of keys) {
+      for (const found of values.get(key) ?? []) {
+        if (!base) return found;
+        const value = absolute(found.value, base);
+        if (value) return { ...found, value };
+      }
+    }
+    return undefined;
+  }
+  return { first, all: (keys: readonly string[]) => keys.flatMap((key) => values.get(key) ?? []) };
+}
+
+const HIDDEN = 'nav, footer, aside, [hidden], [aria-hidden="true"]';
+
+function articleText(document: Document, tag: 'h1' | 'p', minimum: number): Found | undefined {
+  const selector = `article ${tag}, main ${tag}`;
+  for (const element of document.querySelectorAll(selector)) {
+    if (element.closest(HIDDEN)) continue;
+    const value = clean(element.textContent);
+    if (value && value.length >= minimum)
+      return { value: value.slice(0, 500), evidence: { source: 'html', selector } };
+  }
+  return undefined;
+}
+
+function articleImage(document: Document, base: string): Found | undefined {
+  const link = 'link[rel~="image_src"]';
+  const declared = absolute(content(document, link, 'href'), base);
+  if (declared) return { value: declared, evidence: { source: 'html', selector: link } };
+  const selector = 'article figure img, main figure img';
+  for (const image of document.querySelectorAll(selector)) {
+    if (
+      image.closest(HIDDEN) ||
+      ['width', 'height'].some((key) => {
+        const size = image.getAttribute(key);
+        return size && Number.parseInt(size, 10) < 80;
+      })
+    )
+      continue;
+    const value =
+      absolute(image.getAttribute('data-src') ?? undefined, base) ??
+      absolute(image.getAttribute('src') ?? undefined, base);
     if (value) return { value, evidence: { source: 'html', selector } };
   }
   return undefined;
@@ -295,7 +358,16 @@ function content(document: Document, selector: string, attribute: string): strin
 function absolute(value: string | undefined, base: string): string | undefined {
   if (!value) return undefined;
   try {
-    const url = new URL(value, base).toString();
+    const parsed = new URL(value, base);
+    if (
+      !['http:', 'https:'].includes(parsed.protocol) ||
+      parsed.username ||
+      parsed.password ||
+      !value.trim() ||
+      value.startsWith('#')
+    )
+      return undefined;
+    const url = parsed.toString();
     return storableUrl(url) ? url : undefined;
   } catch {
     return undefined;
