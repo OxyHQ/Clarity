@@ -163,6 +163,8 @@ export interface IndexUrlsRequest {
   urls: string[];
 }
 export interface ResolveRequest {
+  /** Prioritize a visible, pending link even when the caller does not wait. */
+  visible?: boolean;
   /** Set false for link cards to omit the full page text. Defaults to true. */
   includeContent?: boolean;
   urls: string[];

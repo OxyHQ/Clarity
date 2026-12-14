@@ -99,6 +99,7 @@ router.use(requireResourceRequestRate);
 const urlsSchema = z.object({ urls: z.array(publicUrlSchema).min(1).max(50) });
 const resolveSchema = urlsSchema.extend({
   includeContent: z.boolean().optional(),
+  visible: z.boolean().optional(),
   waitMs: z.number().int().min(0).max(10_000).optional(),
 });
 const createSiteSchema = z.object({
@@ -311,13 +312,13 @@ router.post('/resolve', requireResourceScope('clarity:index'), async (req, res) 
   // page is fetched again in the background so a real read can replace it.
   const refresh = stale.filter((url) => !failed.has(url));
   if (refresh.length) await resolveIndexOperations(req, refresh, RESOLVE_BACKGROUND_PRIORITY);
-  // A caller that waits has a person waiting on the answer (a composer, a
-  // freshly published post); one that does not is warming in the background.
+  // A visible card can be refreshed asynchronously. Promote that URL just
+  // like a composer without holding the HTTP request open for a crawl.
   const operations = missing.length
     ? await resolveIndexOperations(
         req,
         missing,
-        input.waitMs ? RESOLVE_WAITING_PRIORITY : RESOLVE_BACKGROUND_PRIORITY,
+        input.waitMs || input.visible ? RESOLVE_WAITING_PRIORITY : RESOLVE_BACKGROUND_PRIORITY,
       )
     : new Map<string, typeof crawlJobs.$inferSelect>();
   if (missing.length && operations.size === 0 && byUrl.size === 0 && failed.size === 0) {
@@ -1110,7 +1111,7 @@ router.get('/quotas', requireResourceScope('clarity:usage:read'), async (req, re
  * - 1: a resolve that does not wait — an application warming previews for
  *   content it just stored (Mention resolves the links of every post it
  *   ingests, federated ones included).
- * - 2: a resolve that waits — a person is looking at the empty card.
+ * - 2: a visible card or a resolve that waits — a person is looking at the empty card.
  *
  * With only 0 and 1, background warming and waiting readers shared one FIFO
  * tier: on 2026-10-12 a waiting reader's URL queued behind ~91k background

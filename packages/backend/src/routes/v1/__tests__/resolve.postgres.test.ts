@@ -32,11 +32,17 @@ let server: Server;
 let origin: string;
 const bodyOf = (response: globalThis.Response) =>
   response.json() as Promise<{ data: ResolveResult[] }>;
-const resolve = (requested: string[], waitMs = 0, key?: string, includeContent?: boolean) =>
+const resolve = (
+  requested: string[],
+  waitMs = 0,
+  key?: string,
+  includeContent?: boolean,
+  visible?: boolean,
+) =>
   fetch(`${origin}/resolve`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...(key ? { 'idempotency-key': key } : {}) },
-    body: JSON.stringify({ urls: requested, waitMs, includeContent }),
+    body: JSON.stringify({ urls: requested, waitMs, includeContent, visible }),
   });
 
 suite('resolve queue ownership on PostgreSQL and HTTP', () => {
@@ -233,6 +239,13 @@ suite('resolve queue ownership on PostgreSQL and HTTP', () => {
     await resolve([urls[0]], 50);
     expect((await priorities()).get(urls[0])).toBe(2);
     expect((await priorities()).get(urls[1])).toBe(1);
+
+    // A visible card asynchronously promoted without a wait reuses its job.
+    const queued = await bodyOf(await resolve([urls[1]]));
+    const visible = await resolve([urls[1]], 0, undefined, false, true);
+    expect(visible.status).toBe(202);
+    expect((await bodyOf(visible)).data[0].operationId).toBe(queued.data[0].operationId);
+    expect((await priorities()).get(urls[1])).toBe(2);
 
     // A later background resolve of the same URL does not demote it.
     await resolve([urls[0]]);

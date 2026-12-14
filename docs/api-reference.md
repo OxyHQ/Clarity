@@ -62,7 +62,9 @@ Credentialed `/v1` routes (an `oxy_sk` resource credential, not a user session):
   (found by its canonical, requested or final URL); otherwise it queues the
   crawl and, with `waitMs` (≤ 10 000), waits for that crawl and answers as soon
   as it ends. Card consumers can send `includeContent: false` to skip loading
-  the page text and omit `document.content`. The default includes it. A URL the ended crawl could not fetch is `failed`; one still
+  the page text and omit `document.content`. The default includes it.
+  A visible card may send `visible: true` to prioritize its pending crawl
+  without waiting. Leave this unset for background ingestion. A URL the ended crawl could not fetch is `failed`; one still
   crawling is `queued` with its `operationId` (202). A recent ending is
   answered without another crawl: the site's refusal as `failed` with
   `error: { code: 'fetch_failed', retryable: false }` for six hours, a
