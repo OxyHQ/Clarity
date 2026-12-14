@@ -8,6 +8,9 @@ Disallow: /subscribe
 Disallow: /forgot-password
 Disallow: /reset-password
 
+User-agent: Google-Extended
+Allow: /
+
 # Training crawlers
 User-agent: GPTBot
 Disallow: /
@@ -16,9 +19,6 @@ User-agent: ClaudeBot
 Disallow: /
 
 User-agent: CCBot
-Disallow: /
-
-User-agent: Google-Extended
 Disallow: /
 
 User-agent: Applebot-Extended

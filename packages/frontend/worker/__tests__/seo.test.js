@@ -181,6 +181,7 @@ describe('the web Worker', () => {
     const robots = await (await get('/robots.txt')).text();
     expect(all(robots, /^Sitemap: (.*)$/gm)).toEqual([`${SITE}/sitemap.xml`]);
     expect(robots).toContain('User-agent: GPTBot\nDisallow: /\n');
+    expect(robots).toContain('User-agent: Google-Extended\nAllow: /\n');
   });
 
   it('has a sitemap of exactly the listed pages, each with the date its words changed', () => {
