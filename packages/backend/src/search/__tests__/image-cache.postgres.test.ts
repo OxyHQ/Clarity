@@ -42,6 +42,7 @@ import {
   imageSeedsOf,
   imageVersion,
   publicImageUrl,
+  planDocumentImages,
   resolveImage,
   sweepImageCache,
   warmDocumentImages,
@@ -153,6 +154,36 @@ suite('image cache on Postgres and Oxy Files', () => {
     expect(await resolveImage(doc('w1'), url('w1.png'))).toMatchObject({ kind: 'oxy' });
     expect(oxy.calls.filter((call) => call.startsWith('import')).length).toBe(imports);
     expect(oxy.referencesOf('search_document', 'ict-w1')).toHaveLength(1);
+  });
+
+  it('omits known misses and avoids rewarming recent uses, but retains new references and retries', async () => {
+    const now = Date.now();
+    const ready = { id: 'ict-shown', imageUrl: url('ready.png') };
+    const same = { id: 'ict-new', imageUrl: ready.imageUrl };
+    const missing = { id: 'ict-missing', imageUrl: url('missing.png') };
+    const blocked = { id: 'ict-blocked', imageUrl: url('blocked.png') };
+    const unknown = { id: 'ict-cold', imageUrl: url('cold.png') };
+    oxy.remote.set(ready.imageUrl, PNG);
+    await resolveImage(doc('shown'), ready.imageUrl, now);
+    await getDb()
+      .insert(imageCache)
+      .values(
+        [missing, blocked].map(({ id, imageUrl }) => ({
+          key: imageKey(imageUrl),
+          sourceUrl: imageUrl,
+          status: id === blocked.id ? 'blocked' : 'missing',
+          oxyFileId: id === blocked.id ? 'blocked-file' : null,
+          fetchedAt: new Date(now),
+        })),
+      );
+    const batch = [ready, same, missing, blocked, unknown, { id: 'none', imageUrl: null }];
+    const current = await planDocumentImages(batch, now);
+    expect(current.hidden).toEqual(new Set([missing.id, blocked.id]));
+    expect(current.warm).toEqual([same, unknown]);
+    const later = await planDocumentImages(batch, now + IMAGE_MISS_TTL_MS);
+    expect(later.hidden).toEqual(new Set([blocked.id]));
+    expect(later.warm).toEqual([same, missing, unknown]);
+    expect((await planDocumentImages([ready], now + IMAGE_REFRESH_MS)).warm).toEqual([ready]);
   });
 
   it('shares one import between concurrent misses, and records each entity', async () => {

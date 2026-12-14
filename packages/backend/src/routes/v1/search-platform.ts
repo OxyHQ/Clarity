@@ -46,7 +46,7 @@ import {
   type DocumentCardRow,
   documentSummaryColumns,
 } from '../../search/public-document.js';
-import { warmDocumentImages } from '../../search/image-cache.js';
+import { planDocumentImages, warmDocumentImages } from '../../search/image-cache.js';
 import { urlDocument } from '../../search/url-title.js';
 import { listNewsStories } from '../../search/news.js';
 import { MAX_URL_LENGTH, publicUrlSchema } from '../../search/query-primitives.js';
@@ -364,8 +364,11 @@ router.post('/resolve', requireResourceScope('clarity:index'), async (req, res) 
   };
   const pending = urls.some((url) => !byUrl.has(url) && unfetchedStatus(url) === 'queued');
   const documents = [...new Set(byUrl.values())];
-  const icons = await iconHostsOf(documents);
-  warmDocumentImages(documents);
+  const [icons, images] = await Promise.all([
+    iconHostsOf(documents),
+    planDocumentImages(documents),
+  ]);
+  warmDocumentImages(images.warm);
   res.status(pending ? 202 : 200).json({
     data: urls.map((url) => {
       const document = byUrl.get(url);
@@ -374,7 +377,14 @@ router.post('/resolve', requireResourceScope('clarity:index'), async (req, res) 
       // (search/url-title.ts); never stored, so it never stands in for a fetch.
       const fromUrl = !document && status === 'failed' ? urlDocument(url) : undefined;
       return document
-        ? { url, document: publicDocument(document, icons), status: document.status }
+        ? {
+            url,
+            document: publicDocument(
+              images.hidden.has(document.id) ? { ...document, imageUrl: null } : document,
+              icons,
+            ),
+            status: document.status,
+          }
         : {
             url,
             ...(fromUrl ? { document: fromUrl } : {}),

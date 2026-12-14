@@ -12,7 +12,7 @@ import {
   oxyFiles,
   type ReferenceEntityType,
 } from '../files/oxy-files.js';
-import { IMAGE_IDLE_TTL_MS, useImage } from '../files/references.js';
+import { IMAGE_IDLE_TTL_MS, USE_TOUCH_MS, useImage } from '../files/references.js';
 import {
   RENDERABLE_IMAGE_ACCEPT,
   STORED_IMAGE_RENDITION,
@@ -393,6 +393,72 @@ export async function resolveImage(
   return { kind: 'oxy', oxyFileId: stored.oxyFileId };
 }
 
+type PreviewImage = { id: string; imageUrl: string | null };
+
+/**
+ * One indexed lookup for a page of previews, without fetching image bytes.
+ * A known miss would give every reader a 404. A fresh file whose use by
+ * this document is already recorded needs no background resolve. All other
+ * cases still go through resolveImage, including a new use of a shared file.
+ */
+export async function planDocumentImages(documents: readonly PreviewImage[], now = Date.now()) {
+  const hidden = new Set<string>();
+  const fresh = new Set<string>();
+  const keys = new Map<string, string>();
+  const candidates = documents.filter((document) => {
+    if (!document.imageUrl) return false;
+    keys.set(document.id, imageKey(document.imageUrl));
+    return true;
+  });
+  if (!keys.size) return { hidden, warm: candidates };
+  try {
+    const rows = await getDb()
+      .select({
+        key: imageCache.key,
+        status: imageCache.status,
+        fetchedAt: imageCache.fetchedAt,
+        accessed: imageCache.lastAccessedAt,
+        used: imageReferences.lastUsedAt,
+        id: imageReferences.entityId,
+      })
+      .from(imageCache)
+      .leftJoin(
+        imageReferences,
+        and(
+          eq(imageReferences.entityType, entityTypeOf('documents')),
+          inArray(imageReferences.entityId, [...keys.keys()]),
+          eq(imageReferences.imageKey, imageCache.key),
+          eq(imageReferences.oxyFileId, imageCache.oxyFileId),
+        ),
+      )
+      .where(inArray(imageCache.key, [...new Set(keys.values())]));
+    const unavailable = new Set<string>();
+    for (const row of rows) {
+      const age = now - row.fetchedAt.getTime();
+      if (row.status === 'blocked' || (row.status === 'missing' && age < IMAGE_MISS_TTL_MS)) {
+        unavailable.add(row.key);
+      } else if (
+        row.status === 'ready' &&
+        row.id &&
+        keys.get(row.id) === row.key &&
+        age < IMAGE_REFRESH_MS &&
+        now - row.accessed.getTime() <= ACCESS_TOUCH_MS &&
+        row.used &&
+        now - row.used.getTime() <= USE_TOUCH_MS
+      ) {
+        fresh.add(row.id);
+      }
+    }
+    for (const [id, key] of keys) if (unavailable.has(key)) hidden.add(id);
+  } catch (error) {
+    // Degrade to the original lazy image read without failing the card or
+    // sending a burst of reads to a database that just failed.
+    log.general.warn({ err: error }, 'Image cache status unavailable');
+    return { hidden, warm: [] };
+  }
+  return { hidden, warm: candidates.filter(({ id }) => !hidden.has(id) && !fresh.has(id)) };
+}
+
 /** Imports a resolve may run at once; the rest of a large page queue behind them. */
 const WARM_CONCURRENCY = 4;
 
@@ -409,9 +475,7 @@ const WARM_CONCURRENCY = 4;
  * exactly as when the image is served. Never throws and is not awaited: a
  * failure costs the first viewer the import they would have paid anyway.
  */
-export function warmDocumentImages(
-  documents: ReadonlyArray<{ id: string; imageUrl: string | null }>,
-): void {
+export function warmDocumentImages(documents: readonly PreviewImage[]): void {
   const queue = documents.filter((document) => document.imageUrl);
   const worker = async (): Promise<void> => {
     for (let next = queue.shift(); next; next = queue.shift()) {
