@@ -44,9 +44,9 @@ interface Scheme {
   rest: string;
 }
 
-interface Provider {
+interface ProviderScheme extends Scheme {
   endpoint: string;
-  schemes: Scheme[];
+  priority: number;
 }
 
 function parseScheme(scheme: string): Scheme | undefined {
@@ -94,10 +94,39 @@ function covers(scheme: Scheme, url: URL): boolean {
   return host && wildcard(scheme.rest, `${url.pathname}${url.search}`);
 }
 
-const providers: Provider[] = registry.map((provider) => ({
-  endpoint: provider.endpoint,
-  schemes: provider.schemes.flatMap((scheme) => parseScheme(scheme) ?? []),
-}));
+// Index by the literal host suffix after the last wildcard. Preserve
+// registry order across overlapping exact, subdomain and wildcard matches.
+const bySuffix = new Map<string, ProviderScheme[]>();
+for (const [priority, provider] of registry.entries()) {
+  for (const raw of provider.schemes) {
+    const scheme = parseScheme(raw);
+    if (!scheme) continue;
+    const suffix = scheme.host.slice(scheme.host.lastIndexOf('*') + 1);
+    const key = scheme.host.includes('*') ? suffix.slice(suffix.indexOf('.') + 1) : suffix;
+    const bucket = bySuffix.get(key) ?? [];
+    bucket.push({ ...scheme, endpoint: provider.endpoint, priority });
+    bySuffix.set(key, bucket);
+  }
+}
+
+function providerFor(url: URL): ProviderScheme | undefined {
+  let best: ProviderScheme | undefined;
+  let host = url.hostname;
+  while (true) {
+    const bucket = bySuffix.get(host);
+    if (bucket)
+      for (const entry of bucket) {
+        if (best && best.priority <= entry.priority) break;
+        if (covers(entry, url)) {
+          best = entry;
+          break;
+        }
+      }
+    const dot = host.indexOf('.');
+    if (dot === -1) return best;
+    host = host.slice(dot + 1);
+  }
+}
 
 /** The endpoint request for `pageUrl`, if a registered provider covers it. */
 export function registeredOembedUrl(pageUrl: string): string | undefined {
@@ -108,9 +137,7 @@ export function registeredOembedUrl(pageUrl: string): string | undefined {
     return undefined;
   }
   if (url.protocol !== 'https:' && url.protocol !== 'http:') return undefined;
-  const provider = providers.find((candidate) =>
-    candidate.schemes.some((scheme) => covers(scheme, url)),
-  );
+  const provider = providerFor(url);
   if (!provider) return undefined;
   const request = `${provider.endpoint}${provider.endpoint.includes('?') ? '&' : '?'}url=${encodeURIComponent(url.toString())}&format=json`;
   return storableUrl(request) ? request : undefined;
