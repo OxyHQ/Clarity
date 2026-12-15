@@ -7,6 +7,7 @@ describe('titles from URLs', () => {
     for (const [url, title] of [
       ['https://x.com/person/status/123456789?ref=source', 'X · Post #123456789'],
       ['https://twitter.com/i/web/status/987654321', 'X · Post #987654321'],
+      ['https://nyti.ms/4Ab12cd?ref=source', 'The New York Times · nyti.ms/4Ab12cd'],
       ['https://chuffed.org/project/123456', 'Chuffed · Fundraiser #123456'],
       [
         'https://www.chuffed.org/project/1234abcd-1234-4321-1234-123456789abc/',
@@ -22,6 +23,7 @@ describe('titles from URLs', () => {
       expect(card).not.toHaveProperty('description');
       expect(card).not.toHaveProperty('imageUrl');
     }
+    expect(titleFromUrl('https://nyti.ms.example/4Ab12cd')).toBeUndefined();
     expect(titleFromUrl('https://x.com.example/test/status/123')).toBeUndefined();
     expect(titleFromUrl('https://chuffed.org/other/123')).toBeUndefined();
     expect(titleFromUrl('https://chuffed.org/project/books-for-everyone')).toBe(

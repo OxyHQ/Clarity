@@ -426,7 +426,10 @@ async function fetchPage(url: string): Promise<FetchedPage> {
   }
   if (result.status >= 400) {
     result.response.destroy();
-    throw new PageFetchError(`http_status_${result.status}`, { httpStatus: result.status });
+    throw new PageFetchError(`http_status_${result.status}`, {
+      httpStatus: result.status,
+      finalUrl: result.finalUrl,
+    });
   }
   const contentType = header(result.headers['content-type']);
   const pdf = contentType?.includes('application/pdf') ?? false;
@@ -517,7 +520,7 @@ async function sourceFromPage(
       const oembed = await fetchOembed(endpoint);
       if (!oembed) continue;
       extracted = applyOembed(extracted, oembed, endpoint);
-      break;
+      if (extracted.title) break;
     }
   }
   // A page with no title from any source is not the page: a bot interstitial
@@ -571,16 +574,26 @@ function sourceFromPdf(fetched: Extract<FetchedPage, { kind: 'pdf' }>): Document
 async function fallbackSource(url: string, failure: unknown): Promise<DocumentSource | undefined> {
   // The page's own answer, kept for diagnosis; the fields came from elsewhere.
   const httpStatus = failure instanceof PageFetchError ? (failure.httpStatus ?? null) : null;
-  const endpoint = registeredOembedUrl(url);
+  // An HTTP refusal after redirects can still name a registered provider.
+  // Keep the original URL for the archive and never send a redirect there.
+  // An untitled HTML response already tried its provider in sourceFromPage.
+  const refused = failure instanceof PageFetchError ? failure : undefined;
+  let providerPage = url;
+  let endpoint = refused?.message === 'untitled_page' ? undefined : registeredOembedUrl(url);
+  if (!endpoint && refused?.finalUrl && refused.finalUrl !== url) {
+    const destination = resourceUrl(refused.finalUrl);
+    endpoint = registeredOembedUrl(destination);
+    if (endpoint) providerPage = destination;
+  }
   const oembed = endpoint ? await fetchOembed(endpoint) : undefined;
   if (endpoint && oembed?.title)
     return {
       fetchMode: 'oembed',
-      finalUrl: url,
+      finalUrl: providerPage,
       httpStatus,
       contentType: 'application/json+oembed',
       bytes: 0,
-      extracted: documentFromOembed(oembed, endpoint, url),
+      extracted: documentFromOembed(oembed, endpoint, providerPage),
     };
   const archived = await waybackDocument(url);
   if (!archived) return undefined;
