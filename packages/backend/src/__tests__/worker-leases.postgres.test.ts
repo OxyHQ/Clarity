@@ -399,6 +399,67 @@ suite('crawl worker lease recovery on PostgreSQL', () => {
     expect(job).toMatchObject({ status: 'succeeded', pagesCompleted: 1 });
   });
 
+  it('finds the publisher after a short link redirects to a refused article', async () => {
+    await page();
+    const claim = await leaseNextPage();
+    if (!claim) throw new Error('Expected a leased page');
+    const destination = `https://www.nytimes.com/2026/12/14/science/${crypto.randomUUID()}.html`;
+    urls.push(destination);
+    const providers: string[] = [];
+    safeFetch.mockImplementation(async (requested: string) => {
+      const page = requested === claim.url;
+      const robots = requested.endsWith('/robots.txt');
+      if (!page && !robots) providers.push(requested);
+      return {
+        status: page ? 403 : robots ? 404 : 200,
+        headers: { 'content-type': page ? 'text/html' : 'application/json' },
+        finalUrl: page ? destination + '?utm_source=social' : requested,
+        response: Readable.from([
+          page || robots
+            ? ''
+            : JSON.stringify({ title: 'The night sky', summary: 'An astronomy guide' }),
+        ]),
+      };
+    });
+    await processPage(claim);
+    expect(providers).toHaveLength(1);
+    expect(new URL(providers[0]).hostname).toBe('www.nytimes.com');
+    expect(new URL(providers[0]).searchParams.get('url')).toBe(destination);
+    const [document] = await getDb()
+      .select()
+      .from(searchDocuments)
+      .where(eq(searchDocuments.canonicalUrl, destination));
+    expect(document).toMatchObject({
+      requestedUrl: claim.url,
+      finalUrl: destination,
+      title: 'The night sky',
+      description: 'An astronomy guide',
+      httpStatus: 403,
+      fieldEvidence: { title: { source: 'oembed' } },
+    });
+  });
+
+  it('asks a registered provider only once when an untitled page has no usable answer', async () => {
+    const queued = await page();
+    const url = `https://www.nytimes.com/science/${crypto.randomUUID()}.html`;
+    await getDb().update(crawlPages).set({ url }).where(eq(crawlPages.id, queued.id));
+    urls.push(url);
+    const claim = await leaseNextPage();
+    if (!claim) throw new Error('Expected a leased page');
+    safeFetch.mockImplementation(async (requested: string) => ({
+      status: requested === url ? 200 : 404,
+      headers: { 'content-type': 'text/html' },
+      finalUrl: requested,
+      response: Readable.from(['<html><body></body></html>']),
+    }));
+    await processPage(claim);
+    expect(
+      safeFetch.mock.calls.filter(([address]) =>
+        address.startsWith('https://www.nytimes.com/svc/oembed/'),
+      ),
+    ).toHaveLength(1);
+  });
+
   it("indexes a page the site refuses from its registered provider's oEmbed answer, under the video's own URL", async () => {
     const queued = await page();
     const canonical = `https://www.youtube.com/watch?v=${crypto.randomUUID().slice(0, 11)}`;

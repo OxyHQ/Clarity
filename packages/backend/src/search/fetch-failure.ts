@@ -18,10 +18,16 @@ import { isAbortError, isTransientNetworkError } from '../lib/error-classificati
 export class PageFetchError extends Error {
   readonly httpStatus?: number;
   readonly transient: boolean;
-  constructor(message: string, options: { httpStatus?: number; transient?: boolean } = {}) {
+  /** A completed HTTP redirect, for provider selection only. */
+  readonly finalUrl?: string;
+  constructor(
+    message: string,
+    options: { httpStatus?: number; transient?: boolean; finalUrl?: string } = {},
+  ) {
     super(message);
     this.name = 'PageFetchError';
     this.httpStatus = options.httpStatus;
+    this.finalUrl = options.finalUrl;
     this.transient = options.transient ?? false;
   }
 }

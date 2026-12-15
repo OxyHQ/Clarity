@@ -83,6 +83,8 @@ function routeTitle(url: URL): string | undefined {
       );
     if (status) return 'X · Post #' + status[1];
   }
+  if (url.hostname === 'nyti.ms' && /^\/[A-Za-z0-9]{6,10}$/.test(url.pathname))
+    return 'The New York Times · nyti.ms' + url.pathname;
   if (host === 'chuffed.org') {
     const project =
       /^\/project\/(\d{1,16}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})\/?$/i.exec(
