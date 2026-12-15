@@ -15,6 +15,15 @@ describe('oEmbed', () => {
     expect(registeredOembedUrl('https://example.com/article')).toBeUndefined();
   });
 
+  it('keeps wildcard providers bounded to their host suffix and path', () => {
+    expect(registeredOembedUrl('https://x.com/test/status/123')).toMatch(
+      /^https:\/\/publish\.x\.com\/oembed\?/,
+    );
+    expect(registeredOembedUrl('https://x.com.example/test/status/123')).toBeUndefined();
+    expect(registeredOembedUrl('https://notyoutube.com/watch?v=abc')).toBeUndefined();
+    expect(registeredOembedUrl('https://a.b.flickr.com/photos/person/123')).toContain('flickr.com');
+  });
+
   it('fills what the page did not declare, never reading the embed html', () => {
     const oembed = parseOembed({
       type: 'video',

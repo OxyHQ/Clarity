@@ -3,6 +3,32 @@ import { describe, expect, it } from 'vitest';
 import { titleFromUrl, urlDocument } from '../url-title.js';
 
 describe('titles from URLs', () => {
+  it('labels opaque status and campaign routes with URL evidence only', () => {
+    for (const [url, title] of [
+      ['https://x.com/person/status/123456789?ref=source', 'X · Post #123456789'],
+      ['https://twitter.com/i/web/status/987654321', 'X · Post #987654321'],
+      ['https://chuffed.org/project/123456', 'Chuffed · Fundraiser #123456'],
+      [
+        'https://www.chuffed.org/project/1234abcd-1234-4321-1234-123456789abc/',
+        'Chuffed · Fundraiser #1234abcd…',
+      ],
+    ] as const) {
+      const card = urlDocument(url);
+      expect(card).toMatchObject({
+        title,
+        status: 'failed',
+        evidence: { title: { source: 'url' } },
+      });
+      expect(card).not.toHaveProperty('description');
+      expect(card).not.toHaveProperty('imageUrl');
+    }
+    expect(titleFromUrl('https://x.com.example/test/status/123')).toBeUndefined();
+    expect(titleFromUrl('https://chuffed.org/other/123')).toBeUndefined();
+    expect(titleFromUrl('https://chuffed.org/project/books-for-everyone')).toBe(
+      'Books for everyone',
+    );
+  });
+
   it('reads the headline a path spells, skipping ids, and writes nothing from opaque URLs', () => {
     expect(
       titleFromUrl(

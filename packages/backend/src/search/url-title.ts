@@ -70,10 +70,39 @@ function words(segment: string): string | undefined {
   return `${text.charAt(0).toLocaleUpperCase()}${text.slice(1)}`.slice(0, 300);
 }
 
+// A known resource route can identify the kind of link even when its id
+// spells no headline. Do not infer the author from a social status path
+// (the handle can be replaced), a campaign name, or any page contents.
+function routeTitle(url: URL): string | undefined {
+  if (url.port || url.username || url.password) return undefined;
+  const host = url.hostname.replace(/^www\./, '');
+  if (host === 'x.com' || host === 'twitter.com') {
+    const status =
+      /^\/(?:[a-zA-Z0-9_]{1,15}|i\/web)\/status\/(\d{1,20})(?:\/(?:photo|video)\/\d+)?\/?$/.exec(
+        url.pathname,
+      );
+    if (status) return 'X · Post #' + status[1];
+  }
+  if (host === 'chuffed.org') {
+    const project =
+      /^\/project\/(\d{1,16}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})\/?$/i.exec(
+        url.pathname,
+      );
+    if (project) {
+      const id = project[1];
+      return 'Chuffed · Fundraiser #' + (id.includes('-') ? id.slice(0, 8) + '…' : id);
+    }
+  }
+  return undefined;
+}
+
 export function titleFromUrl(url: string): string | undefined {
   let path: string;
   try {
-    path = new URL(url).pathname;
+    const parsed = new URL(url);
+    const route = routeTitle(parsed);
+    if (route) return route;
+    path = parsed.pathname;
   } catch {
     return undefined;
   }
