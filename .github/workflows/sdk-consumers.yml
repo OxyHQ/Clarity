@@ -1,0 +1,22 @@
+name: SDK consumers
+
+# The apps that read the Clarity SDK's Bloom package (packages/sdk/bloom: ClarityLinks) by path (consumers.json: Mention), checked
+# against this pull request with their pins and their own compiler, Clarity at this change: OxyHQ/oxy's SDK consumer guard
+# (docs/engineering/build-and-deploy.md#the-sdk-consumer-guard). A ClaritySDK change that breaks Mention fails here, before it merges,
+# instead of on its pin bump; it lands new beside old. A pull request that touches neither packages/sdk/bloom, consumers.json nor
+# this file passes once the honesty check (every app that reads Clarity by path is listed) has.
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sdk-consumers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  consumers:
+    uses: OxyHQ/oxy/.github/workflows/sdk-consumers.yml@ci/sdk-consumers
