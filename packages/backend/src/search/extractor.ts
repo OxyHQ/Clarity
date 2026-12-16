@@ -88,6 +88,41 @@ export function isDeclared(evidence: FieldEvidence | undefined): boolean {
   return evidence.source === 'html' && DECLARED_SELECTORS.has(evidence.selector ?? '');
 }
 
+// Pleroma serves a script-only shell with a public instance response in
+// its initial data. It appears on unrelated routes too. Only the matching
+// origin's home page can use it, never a post or a profile.
+function instanceMetadata(document: Document, finalUrl: string) {
+  try {
+    const page = new URL(finalUrl);
+    if (page.pathname !== '/' || page.search || page.hash) return;
+    const selector = 'script#initial-results[type="application/json"]';
+    const initial = document.querySelector(selector)?.textContent;
+    if (!initial || initial.length > 256 * 1024) return;
+    const encoded = JSON.parse(initial)?.['/api/v1/instance'];
+    if (typeof encoded !== 'string' || encoded.length > 64 * 1024) return;
+    const instance = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8'));
+    if (typeof instance?.uri !== 'string') return;
+    const uri = new URL(instance.uri);
+    if (uri.origin !== page.origin || uri.username || uri.password) return;
+    function field(value: unknown): Found | undefined {
+      const text = typeof value === 'string' ? clean(value) : undefined;
+      return text ? { value: text, evidence: { source: 'html', selector } } : undefined;
+    }
+    const title = field(instance.title);
+    if (!title) return;
+    const thumbnail =
+      typeof instance.thumbnail === 'string' ? absolute(instance.thumbnail, finalUrl) : undefined;
+    return {
+      title,
+      description: field(instance.short_description) ?? field(instance.description),
+      image: field(thumbnail),
+    };
+  } catch {
+    // Invalid embedded data must not prevent normal page extraction.
+    return;
+  }
+}
+
 export function extractDocument(html: string, finalUrl: string): ExtractedDocument {
   const { document } = parseHTML(parseable(html));
   const extractedAt = new Date().toISOString();
@@ -117,15 +152,19 @@ export function extractDocument(html: string, finalUrl: string): ExtractedDocume
   const authors = fromJsonLd.authors?.length
     ? fromJsonLd.authors
     : cleanAuthors(meta.all(['article:author', 'author']).map(({ value }) => ({ name: value })));
-  const declaredTitle = meta.first(TITLE_META) ?? jsonLdField(fromJsonLd.title);
+  const instance = html.includes('initial-results')
+    ? instanceMetadata(document, finalUrl)
+    : undefined;
+  const declaredTitle = meta.first(TITLE_META) ?? jsonLdField(fromJsonLd.title) ?? instance?.title;
   const declaredDescription = meta.first(DESCRIPTION_META) ?? jsonLdField(fromJsonLd.description);
   const imageFound =
     meta.first(IMAGE_META, finalUrl) ??
     jsonLdField(absolute(fromJsonLd.image, finalUrl)) ??
     meta.first(['image', 'thumbnailurl'], finalUrl) ??
+    instance?.image ??
     articleImage(document, finalUrl);
   const titleElement = clean(document.querySelector('title')?.textContent);
-  const metaDescription = meta.first(['description']);
+  const metaDescription = meta.first(['description']) ?? instance?.description;
   const heading = declaredTitle || titleElement ? undefined : articleText(document, 'h1', 1);
   const summary =
     declaredDescription || metaDescription ? undefined : articleText(document, 'p', 40);
