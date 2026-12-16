@@ -115,3 +115,55 @@ describe('declaredIconUrl', () => {
     );
   });
 });
+
+describe('federated instance home pages', () => {
+  const origin = 'https://social.example.org';
+  function shell(changes: Record<string, unknown> = {}, head = '') {
+    const data = Buffer.from(
+      JSON.stringify({
+        uri: origin,
+        title: 'Red compartida',
+        description: 'Comunidad de fotografía',
+        thumbnail: '/instance/thumbnail.jpeg',
+        ...changes,
+      }),
+    ).toString('base64');
+    return `<html><head>${head}<script id="initial-results" type="application/json">${JSON.stringify({ '/api/v1/instance': data })}</script></head><body></body></html>`;
+  }
+  it('uses the public embedded response without requesting scripts or storing initial state', () => {
+    const document = extractDocument(shell(), origin);
+    expect(document).toMatchObject({
+      title: 'Red compartida',
+      description: 'Comunidad de fotografía',
+      imageUrl: origin + '/instance/thumbnail.jpeg',
+      evidence: {
+        title: { source: 'html', selector: 'script#initial-results[type="application/json"]' },
+      },
+    });
+    expect(document.structuredData).toEqual([]);
+  });
+  it('preserves explicit cards and robots directives and validates the image', () => {
+    const document = extractDocument(
+      shell(
+        { thumbnail: 'javascript:void(0)' },
+        '<meta property="og:title" content="Official"><meta name="robots" content="noindex">',
+      ),
+      origin,
+    );
+    expect(document.title).toBe('Official');
+    expect(document.noindex).toBe(true);
+    expect(document.imageUrl).toBeUndefined();
+  });
+  it('rejects a different host, non-home routes, malformed and oversized scripts', () => {
+    for (const url of [origin + '/notice/1', origin + '/?post=abc', 'https://other.example.org']) {
+      expect(extractDocument(shell(), url).title).toBeUndefined();
+    }
+    for (const html of [
+      shell({ title: 'a'.repeat(70000) }),
+      shell({ uri: 'broken' }),
+      shell().replace('{"', '!{"'),
+    ]) {
+      expect(extractDocument(html, origin).title).toBeUndefined();
+    }
+  });
+});
