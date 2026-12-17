@@ -11,6 +11,7 @@
  * - `extraction` — the page was fetched but extraction crashed (fixed markup
  *   parsing and Readability failures, search/extractor.ts), or it was a PDF,
  *   which now gets a card (search/pdf-metadata.ts);
+ * - `oversized` — only the head fits the crawl budget (search/crawl-body.ts).
  * - `unmatched` — the fetch succeeded but no titled document answers to the URL
  *   (a share link merged into another canonical, a broken canonical, or a bot
  *   interstitial stored without a title);
@@ -31,12 +32,13 @@ import { crawlJobs, crawlPages } from '../db/schema/index.js';
 import { isTransientFetchFailure, PageFetchError } from './fetch-failure.js';
 import { registeredOembedUrl } from './oembed.js';
 
-export type ReindexCause = 'oembed' | 'extraction' | 'unmatched' | 'transient';
+export type ReindexCause = 'oembed' | 'extraction' | 'unmatched' | 'transient' | 'oversized';
 export const REINDEX_CAUSES: readonly ReindexCause[] = [
   'oembed',
   'extraction',
   'unmatched',
   'transient',
+  'oversized',
 ];
 
 export interface PreviewReindexScope {
@@ -52,6 +54,7 @@ type Candidate = {
   url: string;
   status: string;
   detail: string | null;
+  priority: number;
   credential_id: string | null;
   caller_tier: string;
   caller_authority: string;
@@ -72,6 +75,7 @@ export function reindexCause(
     extraction:
       candidate.status === 'failed' &&
       (EXTRACTION_CRASH.test(detail) || /\.pdf(?:$|[?#])/i.test(candidate.url)),
+    oversized: candidate.status === 'failed' && detail === 'response_too_large',
     unmatched: candidate.status === 'succeeded',
     transient:
       candidate.status === 'failed' &&
@@ -82,13 +86,17 @@ export function reindexCause(
   return causes.find((cause) => matches[cause]);
 }
 
+function oversizedOnly(scope: PreviewReindexScope): boolean {
+  return scope.causes.length === 1 && scope.causes[0] === 'oversized';
+}
+
 async function candidates(scope: PreviewReindexScope): Promise<Candidate[]> {
   return getDb().transaction(async (tx) => {
     await tx.execute(sql`set transaction read only`);
     await tx.execute(sql`set local statement_timeout = '120s'`);
     return tx.execute<Candidate>(sql`
       with latest as (
-        select distinct on (p.url) p.url, p.status, p.last_error_code, p.last_error_detail as detail, p.updated_at,
+        select distinct on (p.url) p.url, p.status, p.priority, p.last_error_code, p.last_error_detail as detail, p.updated_at,
           j.credential_id, j.caller_tier, j.caller_authority, j.caller_kind
         from clarity_crawl_pages p join clarity_crawl_jobs j on j.id = p.job_id
         where j.owner_account_id = ${scope.ownerAccountId} and j.application_id = ${scope.applicationId}
@@ -96,9 +104,10 @@ async function candidates(scope: PreviewReindexScope): Promise<Candidate[]> {
           and p.created_at > ${scope.since.toISOString()}::timestamptz
         order by p.url, p.updated_at desc
       )
-      select l.url, l.status, l.detail, l.credential_id, l.caller_tier, l.caller_authority, l.caller_kind
+      select l.url, l.status, l.priority, l.detail, l.credential_id, l.caller_tier, l.caller_authority, l.caller_kind
       from latest l
-      where ((l.status = 'failed' and l.last_error_code in ('fetch_failed', 'fetch_unavailable'))
+      where ${oversizedOnly(scope) ? sql`l.detail = 'response_too_large' and` : sql.empty()}
+        ((l.status = 'failed' and l.last_error_code in ('fetch_failed', 'fetch_unavailable'))
           or (l.status = 'succeeded' and l.last_error_code is null))
         and not exists (select 1 from clarity_search_documents d
           where (d.canonical_url = l.url or d.requested_url = l.url or d.final_url = l.url
@@ -146,12 +155,14 @@ async function enqueue(scope: PreviewReindexScope, batch: Candidate[]): Promise<
         callerKind: first.caller_kind,
       });
       await tx.insert(crawlPages).values(
-        urls.map((url) => ({
+        group.map(({ url, priority }) => ({
           id: crypto.randomUUID(),
           jobId: id,
           url,
           discoverySource: 'api',
-          priority: 1,
+          // A targeted repair can resume a visible card at its original
+          // priority. Never promote bulk imports or general backfills.
+          priority: oversizedOnly(scope) && priority === 2 ? 2 : 1,
         })),
       );
     });
