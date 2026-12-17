@@ -8,8 +8,7 @@
       "line": "main",
       "app": "packages/frontend",
       "pin": "packages/frontend/pins/Clarity.pin",
-      "platforms": ["web", "android"],
-      "kotlin": true
+      "platforms": ["web", "android"]
     }
   ]
 }
