@@ -23,7 +23,7 @@ import {
   closeExtractionPool,
   extractDocumentInThread,
 } from './search/extraction-pool.js';
-import { decodeBody } from './search/decode-body.js';
+import { readCrawlBody, metadataOnly } from './search/crawl-body.js';
 import { PageFetchError, isTransientFetchFailure } from './search/fetch-failure.js';
 import { fileName, pdfTitle } from './search/pdf-metadata.js';
 import { waybackDocument } from './search/wayback.js';
@@ -74,7 +74,6 @@ import {
 const log = createLogger('worker');
 const workerId = `worker:${process.pid}:${crypto.randomUUID()}`;
 const leaseSeconds = 60;
-const maxBodyBytes = 5 * 1024 * 1024;
 const extractorVersion = 'readability-0.6.0';
 /** How often stored job statuses are reconciled with the lifecycle policy. */
 const jobMaintenanceIntervalMs = 15 * 60 * 1000;
@@ -396,6 +395,7 @@ type FetchedPage =
       contentType: string;
       bytes: number;
       html: string;
+      headOnly: boolean;
     }
   | {
       kind: 'pdf';
@@ -431,48 +431,28 @@ async function fetchPage(url: string): Promise<FetchedPage> {
       finalUrl: result.finalUrl,
     });
   }
-  const contentType = header(result.headers['content-type']);
-  const pdf = contentType?.includes('application/pdf') ?? false;
-  if (!contentType || (!contentType.includes('text/html') && !pdf)) {
-    result.response.destroy();
-    throw new PageFetchError('unsupported_content_type');
-  }
-  const chunks: Buffer[] = [];
-  let bytes = 0;
-  for await (const chunk of result.response) {
-    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-    if (bytes + buffer.length > maxBodyBytes) {
-      result.response.destroy();
-      // A PDF's card needs only its metadata, which a partial read may hold.
-      if (pdf) break;
-      throw new PageFetchError('response_too_large');
-    }
-    bytes += buffer.length;
-    chunks.push(buffer);
-  }
-  if (pdf)
+  const contentType = header(result.headers['content-type']) ?? '';
+  try {
+    const body = await readCrawlBody(
+      result.response,
+      contentType,
+      header(result.headers['content-length']),
+    );
     return {
-      kind: 'pdf',
+      ...body,
       finalUrl: result.finalUrl,
       httpStatus: result.status,
       headers: result.headers,
       contentType,
-      bytes,
-      body: Buffer.concat(chunks),
     };
-  return {
-    kind: 'page',
-    finalUrl: result.finalUrl,
-    httpStatus: result.status,
-    headers: result.headers,
-    contentType,
-    bytes,
-    html: decodeBody(Buffer.concat(chunks), contentType),
-  };
+  } finally {
+    result.response.destroy();
+  }
 }
 
 /** What a document is written from: the fetch's facts and the extracted fields. */
 interface DocumentSource {
+  headOnly?: boolean;
   fetchMode: 'http' | 'oembed' | 'wayback';
   finalUrl: string;
   httpStatus: number | null;
@@ -535,7 +515,8 @@ async function sourceFromPage(
     lastModified: header(fetched.headers['last-modified']),
     contentType: fetched.contentType,
     bytes: fetched.bytes,
-    extracted,
+    headOnly: fetched.headOnly,
+    extracted: fetched.headOnly ? metadataOnly(extracted) : extracted,
   };
 }
 
@@ -727,14 +708,16 @@ async function storeDocument(
       .onConflictDoUpdate({
         target: searchDocuments.canonicalUrl,
         set: { ...mutable, updatedAt: observedAt },
+        // A truncated fetch must never replace a complete or withdrawn page.
+        setWhere: source.headOnly ? eq(searchDocuments.status, 'discovered') : undefined,
       })
       .returning({ id: searchDocuments.id });
+    if (!document) throw new PageFetchError('response_too_large');
     // Every URL that reached this document finds it again (answeredToAny),
     // including those of a document it supersedes.
-    const superseded = await absorbSupersededDocuments(tx, document.id, [
-      page.url,
-      source.finalUrl,
-    ]);
+    const superseded = source.headOnly
+      ? []
+      : await absorbSupersededDocuments(tx, document.id, [page.url, source.finalUrl]);
     await recordDocumentUrls(tx, document.id, [
       page.url,
       source.finalUrl,

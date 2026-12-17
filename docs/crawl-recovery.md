@@ -102,6 +102,12 @@ without a title and crawls those URLs again. A linked PDF is a document titled
 by its metadata (XMP `dc:title`, else the information dictionary's `/Title`)
 or, when that is compressed or absent, its file name (`src/search/pdf-metadata.ts`).
 
+For HTML above the 5 MiB limit, Clarity keeps a preview when the complete
+head fits in the first 512 KiB. It neither indexes article text nor projects
+jobs from partial pages. Run the repair with `--causes=oversized` alone to
+retry size failures and preserve the original priority of visible cards.
+Bulk imports stay at background priority.
+
 Before a failure is recorded, a URL a registered oEmbed provider covers
 (`src/search/oembed-providers.generated.json`, refreshed with
 `bun run --filter @clarity/backend oembed:refresh` from oembed.com's registry)
