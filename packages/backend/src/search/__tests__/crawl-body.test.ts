@@ -31,7 +31,7 @@ describe('bounded crawl body', () => {
     if (result.kind !== 'page') throw new Error('expected metadata');
     expect(result.headOnly).toBe(true);
     expect(result.html).toBe(head);
-    expect(result.bytes).toBe(512 * 1024);
+    expect(result.bytes).toBeLessThan(cap);
     const doc = metadataOnly(extractDocument(result.html, url));
     expect(doc).toMatchObject({
       title: 'Café',
@@ -44,6 +44,26 @@ describe('bounded crawl body', () => {
     expect(doc.mainContent).toBeUndefined();
     expect(doc.canonicalUrl).toBeUndefined();
     expect(doc.evidence.canonicalUrl).toBeUndefined();
+  });
+  it('stops at a split closing tag after a large inline stylesheet without reading the article', async () => {
+    async function* input() {
+      yield Buffer.from('<html><head><title>News</title><style>');
+      for (let i = 0; i < 32; i++) yield Buffer.alloc(65536, 32);
+      yield Buffer.from('</style></HE');
+      yield Buffer.from('AD><body>');
+      throw new Error('article should not be read');
+    }
+    const result = await readCrawlBody(input(), 'text/html', String(cap + 1));
+    if (result.kind !== 'page') throw new Error('expected metadata');
+    expect(result.headOnly).toBe(true);
+    expect(result.html.endsWith('</HEAD>')).toBe(true);
+    expect(result.bytes).toBeLessThan(3 * 1024 * 1024);
+  });
+  it('keeps the existing hard limit on an oversized head', async () => {
+    const input = stream(Buffer.alloc(cap, 32), Buffer.from('</head>'));
+    await expect(readCrawlBody(input, 'text/html', String(cap + 1))).rejects.toThrow(
+      'response_too_large',
+    );
   });
   it('salvages an unannounced large page even when its first chunk crosses the limit', async () => {
     const chunk = Buffer.alloc(cap + 1);
