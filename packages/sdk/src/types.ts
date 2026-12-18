@@ -185,6 +185,8 @@ export interface ResolveResult {
   error?: {
     code: 'fetch_failed' | 'fetch_unavailable' | 'http_gone' | 'active_crawl_quota_exceeded';
     retryable: boolean;
+    /** Time left before another crawl may start for this transient failure. */
+    retryAfterSeconds?: number;
   };
 }
 

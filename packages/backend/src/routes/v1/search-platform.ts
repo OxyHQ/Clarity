@@ -183,7 +183,7 @@ const TRANSIENT_CRAWL_ENDINGS: ReadonlySet<string> = new Set([
 
 interface CrawlEnding {
   status: 'failed' | 'removed';
-  error: { code: string; retryable: boolean };
+  error: { code: string; retryable: boolean; retryAfterSeconds?: number };
 }
 
 /**
@@ -229,9 +229,18 @@ async function recentCrawlEndings(
     }
     const code = row.code ?? 'fetch_failed';
     const retryable = TRANSIENT_CRAWL_ENDINGS.has(code);
-    if (retryable && row.updatedAt.getTime() < Date.now() - RESOLVE_UNAVAILABLE_COOLDOWN_MS)
-      continue;
-    endings.set(row.url, { status: 'failed', error: { code, retryable } });
+    // Report the remaining window, never a new cooldown per reader. A caller
+    // can reuse a provisional title without polling for an impossible refresh.
+    const remaining = row.updatedAt.getTime() + RESOLVE_UNAVAILABLE_COOLDOWN_MS - Date.now();
+    if (retryable && remaining <= 0) continue;
+    endings.set(row.url, {
+      status: 'failed',
+      error: {
+        code,
+        retryable,
+        ...(retryable ? { retryAfterSeconds: Math.ceil(remaining / 1000) } : {}),
+      },
+    });
   }
   return endings;
 }
@@ -409,8 +418,8 @@ router.post('/resolve', requireResourceScope('clarity:index'), async (req, res) 
       const document = byUrl.get(url);
       const status = unfetchedStatus(url);
       // A visible retry must not lose the title the failed read showed.
-      // Keep the operation queued and never synthesize cards for removals.
-      const provisional = input.visible && status === 'queued';
+      // Keep its admission status and never synthesize cards for removals.
+      const provisional = input.visible && (status === 'queued' || status === 'throttled');
       const fromUrl =
         !document && (status === 'failed' || provisional)
           ? urlDocument(url, provisional ? 'discovered' : 'failed')

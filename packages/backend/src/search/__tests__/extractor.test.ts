@@ -63,6 +63,9 @@ describe('extractDocument', () => {
   it.each([
     '<div role="main"><figure><img src="/cover"></figure></div>',
     '<head><link rel="preload" as="image" fetchpriority="high" href="/cover"></head>',
+    '<head><link rel="preload" as="image" fetchpriority="high" imagesrcset="/large 1920w, /cover 720w, /small 240w"></head>',
+    '<head><link rel="preload" as="image" fetchpriority="high" imagesrcset="data:image/png,abc"><link rel="preload" as="image" fetchpriority="high" imagesrcset="/large 2x, /cover 1x" href="/large"></head>',
+    '<div role="main"><figure><video poster="/cover"></video></figure></div>',
     '<article><img width="720" height="420" data-src="/cover" src="/lazy"></article>',
     '<div itemprop="articleBody"><img width="720" height="420" src="/cover"></div>',
   ])('finds a prominent cover on %s', (html) => {

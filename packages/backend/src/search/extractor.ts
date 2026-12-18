@@ -367,7 +367,10 @@ function responsiveImage(
 ): string | undefined {
   const sources = image.closest('picture')?.querySelectorAll('source') ?? [];
   for (const element of [image, ...sources]) {
-    const set = element.getAttribute('data-srcset') || element.getAttribute('srcset');
+    const set =
+      element.getAttribute('data-srcset') ||
+      element.getAttribute('srcset') ||
+      element.getAttribute('imagesrcset');
     if (!set || set.length > 8192 || /data:/i.test(set)) continue;
     let best: { url: string; width: number } | undefined;
     let density: { url: string; scale: number } | undefined;
@@ -416,8 +419,13 @@ function articleImage(document: Document, base: string): Found | undefined {
     'head link[itemprop="thumbnailUrl"]',
     'head link[rel~="preload"][as="image"][fetchpriority="high"]',
   ]) {
-    const declared = absolute(content(document, link, 'href'), base);
-    if (declared) return { value: declared, evidence: { source: 'html', selector: link } };
+    for (const element of document.querySelectorAll(link)) {
+      // A responsive preload can omit href entirely. Prefer its card-sized
+      // rendition over the full-resolution fallback, just as for <picture>.
+      const declared =
+        responsiveImage(element, base) ?? absolute(element.getAttribute('href') ?? undefined, base);
+      if (declared) return { value: declared, evidence: { source: 'html', selector: link } };
+    }
   }
   const selector =
     ':is(article, main, [role="main"]) :is(img[fetchpriority="high"], figure img, picture img, img[itemprop="image"])';
@@ -433,7 +441,7 @@ function articleImage(document: Document, base: string): Found | undefined {
     const value = imageSource(image, base);
     if (value) return { value, evidence: { source: 'html', selector } };
   }
-  const poster = 'article video[poster], main figure video[poster]';
+  const poster = 'article video[poster], :is(main, [role="main"]) figure video[poster]';
   for (const video of document.querySelectorAll(poster)) {
     if (video.closest(HIDDEN)) continue;
     const value = absolute(video.getAttribute('poster') ?? undefined, base);

@@ -69,7 +69,8 @@ Credentialed `/v1` routes (an `oxy_sk` resource credential, not a user session):
   answered without another crawl: the site's refusal as `failed` with
   `error: { code: 'fetch_failed', retryable: false }` for six hours, a
   transient one (rate limited, erroring, unreachable) as `failed` with
-  `error: { code: 'fetch_unavailable', retryable: true }` for half an hour, and
+  `error: { code: 'fetch_unavailable', retryable: true, retryAfterSeconds }`
+  for half an hour (the seconds remaining until the next crawl is eligible), and
   a 404/410 as `removed` with `error: { code: 'http_gone', retryable: false }`.
   Every URL a fetch was asked for or landed on finds its document
   (`clarity_search_document_urls`). A card's title, description and image come

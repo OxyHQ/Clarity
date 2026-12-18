@@ -3,6 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { titleFromUrl, urlDocument } from '../url-title.js';
 
 describe('titles from URLs', () => {
+  it('uses the exact public wiki page name without query parameters or encoded controls', () => {
+    const wiki = 'https://wiki.example/wiki/';
+    expect(titleFromUrl(wiki + 'Fichier:BlueMap.png?campaign=ignored')).toBe('Fichier:BlueMap.png');
+    expect(titleFromUrl(wiki + 'Ci%C3%A8ncia_del_clima')).toBe('Ciència del clima');
+    expect(titleFromUrl(wiki + 'File%2F123')).toBeUndefined();
+    expect(titleFromUrl(wiki + '12345678')).toBeUndefined();
+    expect(titleFromUrl(wiki + 'cat%0Atext')).toBeUndefined();
+  });
   it('labels opaque status and campaign routes with URL evidence only', () => {
     for (const [url, title] of [
       ['https://x.com/person/status/123456789?ref=source', 'X · Post #123456789'],
