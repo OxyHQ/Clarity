@@ -18,7 +18,7 @@ vi.mock('@oxy.so/services/ui/client', () => ({
     oxyServices: { http: { getSessionEpoch: () => state.epoch } },
   }),
   useOxy: () => ({ activeSessionId: state.sessionId }),
-  useSupervision: () => ({ data: { self: null } }),
+  useSupervision: () => ({ value: { self: null } }),
 }));
 vi.mock('@tanstack/react-query', () => ({
   useQuery: () => ({ data: { items: [] }, refetch: vi.fn() }),

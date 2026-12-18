@@ -14,7 +14,7 @@ import { useColorScheme } from '@/lib/useColorScheme';
 import { useTranslation } from '@/hooks/useTranslation';
 import { cn } from '@/lib/utils';
 import { bloomIcon } from '@/lib/bloom-icon';
-import { Button, GlyphButton } from '@oxy.so/bloom/button';
+import { Button } from '@oxy.so/bloom/button';
 
 /** The backend accepts a query of 1–200 characters. */
 const MAX_QUERY_LENGTH = 200;
@@ -59,7 +59,10 @@ export default function ShoppingScreen() {
           style={{ maxWidth: 1080, alignSelf: 'center', width: '100%' }}
         >
           {!isLargeScreen && (
-            <GlyphButton
+            <Button
+              appearance="plain"
+              tone="neutral"
+              iconOnly
               icon={bloomIcon(ArrowLeft)}
               accessibilityLabel={t('common.back')}
               onPress={() => router.back()}

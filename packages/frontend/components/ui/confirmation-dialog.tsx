@@ -51,7 +51,7 @@ export function ConfirmationDialog({
           <Button
             appearance="outline"
             tone="neutral"
-            className="flex-1"
+            style={{ flex: 1 }}
             onPress={() => onOpenChange(false)}
             disabled={loading}
           >
@@ -60,7 +60,7 @@ export function ConfirmationDialog({
           <Button
             appearance="solid"
             tone={confirmTone}
-            className="flex-1"
+            style={{ flex: 1 }}
             onPress={handleConfirm}
             disabled={loading}
             loading={loading}

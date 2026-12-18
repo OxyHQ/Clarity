@@ -61,7 +61,7 @@ export default function ForgotPasswordScreen() {
             {'\n'}
             <Text className="font-medium text-foreground">{email}</Text>
           </Text>
-          <Button size="lg" onPress={() => router.back()} className="w-full">
+          <Button size="lg" onPress={() => router.back()} fullWidth>
             {t('forgotPassword.returnToSignIn')}
           </Button>
           <Button
@@ -71,7 +71,7 @@ export default function ForgotPasswordScreen() {
               setSent(false);
               setEmail('');
             }}
-            className="mt-4"
+            style={{ marginTop: 16 }}
           >
             {t('forgotPassword.tryAnotherEmail')}
           </Button>
@@ -107,7 +107,7 @@ export default function ForgotPasswordScreen() {
               onPress={handleResetPassword}
               disabled={loading || !email}
               loading={loading}
-              className="mt-3"
+              style={{ marginTop: 12 }}
             >
               {t('common.continue')}
             </Button>

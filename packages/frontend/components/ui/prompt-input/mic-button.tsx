@@ -1,5 +1,5 @@
 import { Mic } from 'lucide-react-native';
-import { GlyphButton } from '@oxy.so/bloom/button';
+import { Button } from '@oxy.so/bloom/button';
 import { toast } from '@oxy.so/bloom/toast';
 import { bloomIcon } from '@/lib/bloom-icon';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -11,9 +11,12 @@ export function PromptInputMicButton() {
   };
 
   return (
-    <GlyphButton
+    <Button
+      appearance="plain"
+      tone="neutral"
+      iconOnly
       size={32}
-      glyphSize={16}
+      iconSize={16}
       icon={bloomIcon(Mic)}
       onPress={handlePress}
       accessibilityLabel={t('actions.voiceInput')}

@@ -9,14 +9,12 @@ export type PromptInputSubmitButtonProps = {
   isLoading?: boolean;
   onStop?: () => void;
   emptyAction?: React.ReactNode;
-  className?: string;
 };
 
 export function PromptInputSubmitButton({
   isLoading,
   onStop,
   emptyAction,
-  className,
 }: PromptInputSubmitButtonProps) {
   const { t } = useTranslation();
   const { onSubmit, value, attachments } = usePromptInput();
@@ -30,7 +28,6 @@ export function PromptInputSubmitButton({
         icon={bloomIcon(Square)}
         onPress={onStop}
         accessibilityLabel={t('actions.stop')}
-        className={className}
       />
     );
   }
@@ -47,7 +44,6 @@ export function PromptInputSubmitButton({
       onPress={onSubmit}
       disabled={!hasContent}
       accessibilityLabel={t('chat.sendButton')}
-      className={className}
     />
   );
 }

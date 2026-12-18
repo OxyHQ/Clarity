@@ -20,7 +20,7 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { cn } from '@/lib/utils';
 import { bloomIcon } from '@/lib/bloom-icon';
 import { Tabs, TabsTrigger } from '@oxy.so/bloom/tabs';
-import { Button, GlyphButton } from '@oxy.so/bloom/button';
+import { Button } from '@oxy.so/bloom/button';
 import {
   SegmentedControl,
   SegmentedControlItem,
@@ -443,7 +443,10 @@ export default function FinanceScreen() {
           {/* Left: Back + Title */}
           <View className="flex-row items-center gap-3">
             {!isLargeScreen && (
-              <GlyphButton
+              <Button
+                appearance="plain"
+                tone="neutral"
+                iconOnly
                 icon={bloomIcon(ArrowLeft)}
                 accessibilityLabel={t('common.back')}
                 onPress={handleBack}

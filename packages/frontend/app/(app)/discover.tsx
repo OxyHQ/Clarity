@@ -12,7 +12,7 @@ import { useNews } from '@/lib/hooks/use-news';
 import { newsLanguagesFor } from '@/lib/news-languages';
 import { bloomIcon } from '@/lib/bloom-icon';
 import { Tabs, TabsTrigger } from '@oxy.so/bloom/tabs';
-import { Button, GlyphButton } from '@oxy.so/bloom/button';
+import { Button } from '@oxy.so/bloom/button';
 import { Chip } from '@oxy.so/bloom/chip';
 
 /* ================================================================
@@ -64,7 +64,7 @@ function MakeItYoursCard() {
           </Chip>
         ))}
       </View>
-      <Button className="mt-1">{t('discover.saveInterests')}</Button>
+      <Button style={{ marginTop: 4 }}>{t('discover.saveInterests')}</Button>
     </View>
   );
 }
@@ -179,7 +179,10 @@ export default function DiscoverScreen() {
           {/* Left: Back + Title */}
           <View className="flex-row items-center gap-3">
             {!isLargeScreen && (
-              <GlyphButton
+              <Button
+                appearance="plain"
+                tone="neutral"
+                iconOnly
                 icon={bloomIcon(ArrowLeft)}
                 accessibilityLabel={t('common.back')}
                 onPress={handleBack}

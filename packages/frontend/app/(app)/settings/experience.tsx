@@ -29,8 +29,8 @@ function SettingsExperienceContent() {
   const { activeSessionId } = useOxy();
   const supervision = useSupervision();
   const showEmployerMedia =
-    supervision.data !== undefined &&
-    (!supervision.data.self || supervision.data.self.status === 'ended');
+    supervision.value !== undefined &&
+    (!supervision.value.self || supervision.value.self.status === 'ended');
   const { t } = useTranslation();
   const experience = useExperienceClient();
   const client = useQueryClient();
@@ -53,17 +53,18 @@ function SettingsExperienceContent() {
       items: { requestedAccountId: string; organization: ExperienceEmployer }[];
       missingIds: string[];
     }> => {
-      if (supervision.data === undefined) throw new Error('Current account protection is required');
+      if (supervision.value === undefined)
+        throw new Error('Current account protection is required');
       return showEmployerMedia
         ? oxyServices.organizations.batch({ ids })
         : oxyServices.safety.organizations({ ids });
     },
-    enabled: allowed && supervision.data !== undefined && ids.length > 0,
+    enabled: allowed && supervision.value !== undefined && ids.length > 0,
     retry: false,
     gcTime: 0,
   });
   const companies = new Map(
-    supervision.data !== undefined && !employers.isError
+    supervision.value !== undefined && !employers.isError
       ? employers.data?.items.map((item) => [item.requestedAccountId, item.organization])
       : [],
   );

@@ -23,7 +23,7 @@ import {
 import { useColorScheme } from '@/lib/useColorScheme';
 import { useTranslation } from '@/hooks/useTranslation';
 import { bloomIcon } from '@/lib/bloom-icon';
-import { Button, GlyphButton, LinkButton } from '@oxy.so/bloom/button';
+import { Button } from '@oxy.so/bloom/button';
 
 function OfferRow({
   offer,
@@ -116,7 +116,8 @@ function OfferRow({
       {/* The licence an open-data source requires, shown whenever it is present. */}
       {offer.attribution ? (
         <View className="self-start">
-          <LinkButton
+          <Button
+            appearance="plain"
             href={offer.attribution.homepage}
             target="_blank"
             rel="noopener"
@@ -124,7 +125,7 @@ function OfferRow({
             linkTone="secondary"
           >
             {`${offer.attribution.name} · ${offer.attribution.licence}`}
-          </LinkButton>
+          </Button>
         </View>
       ) : null}
     </View>
@@ -192,7 +193,10 @@ export default function ProductDetailScreen() {
           className="flex-row items-center gap-3 px-4 h-14"
           style={{ maxWidth: 860, alignSelf: 'center', width: '100%' }}
         >
-          <GlyphButton
+          <Button
+            appearance="plain"
+            tone="neutral"
+            iconOnly
             icon={bloomIcon(ArrowLeft)}
             accessibilityLabel={t('common.back')}
             onPress={() => router.back()}

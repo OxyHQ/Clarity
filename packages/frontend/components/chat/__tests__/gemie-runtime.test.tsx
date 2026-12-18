@@ -1,3 +1,4 @@
+import { setActiveStore, Store } from '@oxy.so/bloom-data';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -88,7 +89,12 @@ vi.mock('@oxy.so/services/ui/client', () => {
     },
   };
   return {
-    useOxy: () => ({ oxyServices, user: { id: 'user-1' }, isAuthenticated: true }),
+    useOxy: () => ({
+      oxyServices,
+      user: { id: 'user-1' },
+      isAuthenticated: true,
+      canUsePrivateApi: true,
+    }),
     useAppAssertion: () => ({ getAppAssertionHeaders: async () => ({}) }),
   };
 });
@@ -108,7 +114,22 @@ vi.mock('react-native', () => ({
   Platform: { OS: 'web', select: (values: { web?: unknown }) => values.web },
 }));
 
+async function waitForConversation(current: () => ReturnType<typeof useChatConversation>) {
+  // The SDK now owns the conversation store. Wait for the loaded thread itself.
+  await vi.waitFor(async () => {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(
+      fixture.requests.some((r) => r.method === 'GET' && r.url === '/v1/conversations/chat-1'),
+    ).toBe(true);
+    expect(current().conversationLoading).toBe(false);
+    expect(current().error).toBeNull();
+  });
+}
+
 beforeEach(() => {
+  setActiveStore(new Store());
   fixture.requests.length = 0;
   fixture.navigate.mockReset();
   fixture.holdStream = false;
@@ -144,11 +165,7 @@ it('keeps a delayed Stop failure out of the replacement conversation', async () 
   await act(async () => {
     renderer = create(tree('chat-1'));
   });
-  await act(async () => {
-    await vi.waitFor(() =>
-      expect(queryClient.getQueryState(['conversation', 'chat-1'])?.status).toBe('success'),
-    );
-  });
+  await waitForConversation(() => thread);
   await act(async () => {
     thread.sendMessage('First');
     await vi.waitFor(() =>
@@ -195,17 +212,7 @@ it('sends the configured Clarity turn and exposes the streamed answer', async ()
       </QueryClientProvider>,
     );
   });
-  await act(async () => {
-    await vi.waitFor(() =>
-      expect(queryClient.getQueryState(['conversation', 'chat-1'])?.status).toBe('success'),
-    );
-  });
-  for (let i = 0; i < 30 && thread.conversationLoading; i++) {
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
-  }
-  expect(thread.conversationLoading).toBe(false);
+  await waitForConversation(() => thread);
   await act(async () => thread.sendMessage('Hello'));
   for (
     let i = 0;

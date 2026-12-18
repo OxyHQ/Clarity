@@ -1,3 +1,4 @@
+import { sessionClient } from '../../../lib/account-query-ownership';
 import {
   QueryClient,
   QueryClientProvider,
@@ -445,17 +446,7 @@ it('cannot undo an already sent Core request, but does not open its late URL aft
 });
 
 it('reports a failed offline-first request without silently queuing a retry', async () => {
-  const { createRequire } = await import('node:module');
-  const { dirname, join } = await import('node:path');
-  const require = createRequire(import.meta.url);
-  const servicesRoot = dirname(require.resolve('@oxy.so/services'));
-  const { onlineManager: sdkOnline } = require(
-    require.resolve('@tanstack/react-query', { paths: [servicesRoot] }),
-  ) as { onlineManager: typeof onlineManager };
-  const { createQueryClient } = require(join(servicesRoot, 'ui/hooks/queryClient.js')) as {
-    createQueryClient: () => QueryClient & { __oxyOnlineUnsubscribe: () => void };
-  };
-  const client = createQueryClient();
+  const client = sessionClient();
   let renderer!: ReactTestRenderer;
   state.post.mockRejectedValue(new Error('offline'));
   try {
@@ -469,7 +460,6 @@ it('reports a failed offline-first request without silently queuing a retry', as
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 25));
     });
-    sdkOnline.setOnline(false);
     onlineManager.setOnline(false);
     await act(async () => {
       void button(renderer, 'billing.cancelSubscription')();
@@ -484,9 +474,7 @@ it('reports a failed offline-first request without silently queuing a retry', as
     ).toBe(false);
     expect(state.error).toHaveBeenCalledWith('offline');
   } finally {
-    sdkOnline.setOnline(true);
     await close(renderer, client);
-    client.__oxyOnlineUnsubscribe();
   }
 });
 
@@ -820,21 +808,10 @@ it('does not resume a paused billing read under a later session', async () => {
 it.each([false, true])(
   'retries an offline-first read only for its still-current session (switch: %s)',
   async (changed) => {
-    const { createRequire } = await import('node:module');
-    const { dirname, join } = await import('node:path');
-    const require = createRequire(import.meta.url);
-    const servicesRoot = dirname(require.resolve('@oxy.so/services'));
-    const { onlineManager: sdkOnline } = require(
-      require.resolve('@tanstack/react-query', { paths: [servicesRoot] }),
-    ) as { onlineManager: typeof onlineManager };
-    const { createQueryClient } = require(join(servicesRoot, 'ui/hooks/queryClient.js')) as {
-      createQueryClient: () => QueryClient & { __oxyOnlineUnsubscribe: () => void };
-    };
-    const client = createQueryClient();
+    const client = sessionClient();
     const defaults = client.getDefaultOptions();
     client.setDefaultOptions({ ...defaults, queries: { ...defaults.queries, retryDelay: 1 } });
     state.get.mockRejectedValueOnce(new Error('offline'));
-    sdkOnline.setOnline(false);
     onlineManager.setOnline(false);
     let renderer!: ReactTestRenderer;
     try {
@@ -856,7 +833,6 @@ it.each([false, true])(
         state.epoch = 1;
       }
       await act(async () => {
-        sdkOnline.setOnline(true);
         onlineManager.setOnline(true);
         await new Promise((resolve) => setTimeout(resolve, 40));
       });
@@ -866,9 +842,7 @@ it.each([false, true])(
       const texts = renderer.root.findAllByType('Text' as never).map((node) => node.props.children);
       expect(texts).toContain('billing.activeSubscription');
     } finally {
-      sdkOnline.setOnline(true);
       await close(renderer, client);
-      client.__oxyOnlineUnsubscribe();
     }
   },
 );
@@ -1063,21 +1037,10 @@ it('does not label a trialing subscription as free after a return', async () => 
 it.each(['billing', 'checkout'] as const)(
   'does not show a free or empty plan while first %s read is paused offline',
   async (kind) => {
-    const { createRequire } = await import('node:module');
-    const { dirname, join } = await import('node:path');
-    const require = createRequire(import.meta.url);
-    const servicesRoot = dirname(require.resolve('@oxy.so/services'));
-    const { onlineManager: sdkOnline } = require(
-      require.resolve('@tanstack/react-query', { paths: [servicesRoot] }),
-    ) as { onlineManager: typeof onlineManager };
-    const { createQueryClient } = require(join(servicesRoot, 'ui/hooks/queryClient.js')) as {
-      createQueryClient: () => QueryClient & { __oxyOnlineUnsubscribe: () => void };
-    };
-    const client = createQueryClient();
+    const client = sessionClient();
     const defaults = client.getDefaultOptions();
     client.setDefaultOptions({ ...defaults, queries: { ...defaults.queries, retryDelay: 1 } });
     state.get.mockRejectedValue(new Error('offline'));
-    sdkOnline.setOnline(false);
     onlineManager.setOnline(false);
     let renderer!: ReactTestRenderer;
     try {
@@ -1121,7 +1084,6 @@ it.each(['billing', 'checkout'] as const)(
             },
       );
       await act(async () => {
-        sdkOnline.setOnline(true);
         onlineManager.setOnline(true);
         await new Promise((resolve) => setTimeout(resolve, 45));
       });
@@ -1132,25 +1094,13 @@ it.each(['billing', 'checkout'] as const)(
     } finally {
       await act(async () => renderer.unmount());
       client.clear();
-      sdkOnline.setOnline(true);
       onlineManager.setOnline(true);
-      client.__oxyOnlineUnsubscribe();
     }
   },
 );
 
 it('keeps already loaded subscription data visible during an offline retry', async () => {
-  const { createRequire } = await import('node:module');
-  const { dirname, join } = await import('node:path');
-  const require = createRequire(import.meta.url);
-  const servicesRoot = dirname(require.resolve('@oxy.so/services'));
-  const { onlineManager: sdkOnline } = require(
-    require.resolve('@tanstack/react-query', { paths: [servicesRoot] }),
-  ) as { onlineManager: typeof onlineManager };
-  const { createQueryClient } = require(join(servicesRoot, 'ui/hooks/queryClient.js')) as {
-    createQueryClient: () => QueryClient & { __oxyOnlineUnsubscribe: () => void };
-  };
-  const client = createQueryClient();
+  const client = sessionClient();
   const defaults = client.getDefaultOptions();
   client.setDefaultOptions({ ...defaults, queries: { ...defaults.queries, retryDelay: 1 } });
   let renderer!: ReactTestRenderer;
@@ -1166,7 +1116,6 @@ it('keeps already loaded subscription data visible during an offline retry', asy
       await new Promise((resolve) => setTimeout(resolve, 25));
     });
     state.get.mockRejectedValue(new Error('offline'));
-    sdkOnline.setOnline(false);
     onlineManager.setOnline(false);
     await act(async () => {
       void client.invalidateQueries({ queryKey: ['subscription'] });
@@ -1184,8 +1133,6 @@ it('keeps already loaded subscription data visible during an offline retry', asy
   } finally {
     await act(async () => renderer.unmount());
     client.clear();
-    sdkOnline.setOnline(true);
     onlineManager.setOnline(true);
-    client.__oxyOnlineUnsubscribe();
   }
 });

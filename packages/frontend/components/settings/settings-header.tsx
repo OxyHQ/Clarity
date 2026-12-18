@@ -1,6 +1,6 @@
 import { View, useWindowDimensions } from 'react-native';
 import { Text } from '@/components/ui/text';
-import { GlyphButton } from '@oxy.so/bloom/button';
+import { Button } from '@oxy.so/bloom/button';
 import { bloomIcon } from '@/lib/bloom-icon';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useRouter } from 'expo-router';
@@ -44,17 +44,23 @@ export function SettingsHeader({
       style={{ paddingTop: insets.top, height: 56 + insets.top }}
     >
       {showMenu && !isLargeScreen && (
-        <GlyphButton
+        <Button
+          appearance="plain"
+          tone="neutral"
+          iconOnly
           icon={bloomIcon(Menu)}
-          glyphSize={20}
+          iconSize={20}
           onPress={() => setSidebarOpen(true)}
           accessibilityLabel={t('keyboardShortcuts.navigation')}
         />
       )}
       {showBack && (
-        <GlyphButton
+        <Button
+          appearance="plain"
+          tone="neutral"
+          iconOnly
           icon={bloomIcon(ArrowLeft)}
-          glyphSize={20}
+          iconSize={20}
           onPress={handleBack}
           accessibilityLabel={t('common.back')}
         />

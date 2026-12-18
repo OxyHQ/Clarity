@@ -49,8 +49,8 @@ export function ExperienceEmployerField({
   const supervision = useSupervision();
   const { activeSessionId } = useOxy();
   const ordinary =
-    supervision.data !== undefined &&
-    (!supervision.data.self || supervision.data.self.status === 'ended');
+    supervision.value !== undefined &&
+    (!supervision.value.self || supervision.value.self.status === 'ended');
   const queryClient = useQueryClient();
   const [selected, setSelected] = useState(initialEmployer);
   const [query, setQuery] = useState(initialEmployer?.name ?? '');
@@ -78,7 +78,7 @@ export function ExperienceEmployerField({
     queryFn: async ({
       pageParam,
     }): Promise<{ items: ExperienceEmployer[]; nextCursor: string | null }> => {
-      if (supervision.data === undefined || !canUsePrivateApi)
+      if (supervision.value === undefined || !canUsePrivateApi)
         throw new Error('A current personal session is required');
       if (!ordinary) {
         const result = await oxyServices.safety.organizations({ query: debounced, limit: 20 });
@@ -93,7 +93,7 @@ export function ExperienceEmployerField({
     initialPageParam: undefined as string | undefined,
     getNextPageParam: getNextOrganizationPage,
     enabled:
-      supervision.data !== undefined &&
+      supervision.value !== undefined &&
       canUsePrivateApi &&
       !value &&
       debounced.length >= 2 &&

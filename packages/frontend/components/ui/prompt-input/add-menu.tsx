@@ -1,5 +1,5 @@
 import { File, Image as ImageIcon, Plus } from 'lucide-react-native';
-import { GlyphButton } from '@oxy.so/bloom/button';
+import { Button } from '@oxy.so/bloom/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,11 +12,10 @@ import { useDocumentPicker, useImagePicker } from '@gemies/sdk';
 import { usePromptInput } from './context';
 
 export type PromptInputAddMenuProps = {
-  className?: string;
-  iconSize?: number;
+  outlined?: boolean;
 };
 
-export function PromptInputAddMenu({ className, iconSize = 16 }: PromptInputAddMenuProps) {
+export function PromptInputAddMenu({ outlined = false }: PromptInputAddMenuProps) {
   const { t } = useTranslation();
   const { addAttachment } = usePromptInput();
   const { pickImage } = useImagePicker();
@@ -64,10 +63,13 @@ export function PromptInputAddMenu({ className, iconSize = 16 }: PromptInputAddM
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild label={t('actions.addAttachment')} className={className}>
-        <GlyphButton
-          size={32}
-          glyphSize={iconSize}
+      <DropdownMenuTrigger asChild label={t('actions.addAttachment')}>
+        <Button
+          appearance={outlined ? 'outline' : 'plain'}
+          tone="neutral"
+          iconOnly
+          size={outlined ? 40 : 32}
+          iconSize={outlined ? 20 : 16}
           icon={bloomIcon(Plus)}
           accessibilityLabel={t('actions.addAttachment')}
         />

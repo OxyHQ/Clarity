@@ -22,13 +22,7 @@ import {
 } from 'lucide-react-native';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useColorScheme } from '@/lib/useColorScheme';
-import {
-  gemieQueryKeys,
-  type Conversation,
-  useConversations,
-  useDeleteConversation,
-} from '@gemies/sdk';
-import { useQueryClient } from '@tanstack/react-query';
+import { type Conversation, useConversations, useDeleteConversation } from '@gemies/sdk';
 import { CLARITY_AGENT_ID, conversationPath } from '@/lib/clarity-agent';
 import {
   DropdownMenu,
@@ -39,7 +33,7 @@ import {
   DropdownMenuTrigger,
 } from '@oxy.so/bloom/dropdown-menu';
 import { bloomIcon, MenuRowIcon } from '@/lib/bloom-icon';
-import { Button, GlyphButton } from '@oxy.so/bloom/button';
+import { Button } from '@oxy.so/bloom/button';
 
 /* ================================================================
    Types
@@ -135,9 +129,12 @@ const ThreadItem = React.memo(function ThreadItem({
           {/* Actions dropdown */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild label={t('actions.more')}>
-              <GlyphButton
+              <Button
+                appearance="plain"
+                tone="neutral"
+                iconOnly
                 size={28}
-                glyphSize={14}
+                iconSize={14}
                 icon={bloomIcon(MoreHorizontal)}
                 accessibilityLabel={t('actions.more')}
               />
@@ -159,7 +156,7 @@ const ThreadItem = React.memo(function ThreadItem({
           <View className="flex-row items-center gap-1">
             <Clock size={14} color={colors.mutedForeground} />
             <Text className="text-xs text-muted-foreground font-sans font-medium">
-              {relativeTime(conversation.updatedAt)}
+              {relativeTime(new Date(conversation.updatedAt))}
             </Text>
           </View>
         </View>
@@ -200,21 +197,19 @@ export default function HistoryScreen() {
   const [sortOrder, setSortOrder] = useState<SortOrder>('newest');
 
   // Clarity's conversations are Alia's, with Clarity's agent.
-  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } = useConversations({
+  const { conversations, more, hasMore, isFetching, isLoading } = useConversations({
     agentId: CLARITY_AGENT_ID,
   });
-  const queryClient = useQueryClient();
-  const { mutate: deleteConversation } = useDeleteConversation();
+  const { run: deleteConversation } = useDeleteConversation();
 
   // Flatten and sort all conversations
   const allConversations = useMemo(() => {
-    const all = data?.pages.flatMap((p) => p.conversations) ?? [];
-    const sorted = [...all].sort((a, b) => {
-      if (sortOrder === 'newest') return b.updatedAt.getTime() - a.updatedAt.getTime();
-      return a.updatedAt.getTime() - b.updatedAt.getTime();
+    const sorted = [...conversations].sort((a, b) => {
+      if (sortOrder === 'newest') return Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
+      return Date.parse(a.updatedAt) - Date.parse(b.updatedAt);
     });
     return sorted;
-  }, [data, sortOrder]);
+  }, [conversations, sortOrder]);
 
   // Apply search filter
   const filteredConversations = useMemo(() => {
@@ -232,14 +227,10 @@ export default function HistoryScreen() {
 
   const handleDelete = useCallback(
     (id: string) => {
-      deleteConversation(id, {
-        onSuccess: () =>
-          queryClient.invalidateQueries({
-            queryKey: gemieQueryKeys.conversations.filtered({ agentId: CLARITY_AGENT_ID }),
-          }),
-      });
+      // The SDK updates its conversation list and reports a failed action.
+      void deleteConversation(id).catch(() => undefined);
     },
-    [deleteConversation, queryClient],
+    [deleteConversation],
   );
 
   const handleNewThread = useCallback(() => {
@@ -255,13 +246,13 @@ export default function HistoryScreen() {
       const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent;
       if (
         layoutMeasurement.height + contentOffset.y >= contentSize.height - 100 &&
-        hasNextPage &&
-        !isFetchingNextPage
+        hasMore &&
+        !isFetching
       ) {
-        fetchNextPage();
+        void more();
       }
     },
-    [hasNextPage, isFetchingNextPage, fetchNextPage],
+    [hasMore, isFetching, more],
   );
 
   return (
@@ -272,7 +263,10 @@ export default function HistoryScreen() {
           {/* Left: Back + Title */}
           <View className="flex-row items-center gap-3">
             <View className="md:hidden">
-              <GlyphButton
+              <Button
+                appearance="plain"
+                tone="neutral"
+                iconOnly
                 icon={bloomIcon(ArrowLeft)}
                 accessibilityLabel={t('common.back')}
                 onPress={handleBack}
@@ -353,7 +347,7 @@ export default function HistoryScreen() {
                   onDelete={handleDelete}
                 />
               ))}
-              {isFetchingNextPage && (
+              {isFetching && (
                 <View className="py-4 items-center">
                   <ActivityIndicator size="small" color={colors.mutedForeground} />
                 </View>

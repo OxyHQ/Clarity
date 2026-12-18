@@ -135,39 +135,39 @@ export function UsageLimitDialog({ error: anyError, onDismiss }: UsageLimitDialo
         <DialogFooter className="justify-center">
           {isModelAccess ? (
             <>
-              <Button onPress={handleUpgrade} className="flex-1">
+              <Button onPress={handleUpgrade} style={{ flex: 1 }}>
                 {t('usageLimit.upgradePlan')}
               </Button>
-              <Button appearance="outline" tone="neutral" onPress={onDismiss} className="flex-1">
+              <Button appearance="outline" tone="neutral" onPress={onDismiss} style={{ flex: 1 }}>
                 {t('usageLimit.gotIt')}
               </Button>
             </>
           ) : isCredits ? (
             <>
-              <Button onPress={handleBuyCredits} className="flex-1">
+              <Button onPress={handleBuyCredits} style={{ flex: 1 }}>
                 {t('usageLimit.buyCredits')}
               </Button>
-              <Button appearance="outline" tone="neutral" onPress={onDismiss} className="flex-1">
+              <Button appearance="outline" tone="neutral" onPress={onDismiss} style={{ flex: 1 }}>
                 {t('usageLimit.gotIt')}
               </Button>
             </>
           ) : showUpgrade ? (
             <>
-              <Button onPress={handleUpgrade} className="flex-1">
+              <Button onPress={handleUpgrade} style={{ flex: 1 }}>
                 {t('usageLimit.upgradePlan')}
               </Button>
               {countdown > 0 ? (
-                <Button appearance="outline" tone="neutral" disabled className="flex-1">
+                <Button appearance="outline" tone="neutral" disabled style={{ flex: 1 }}>
                   {t('usageLimit.tryAgainIn', { time: formatCountdown(countdown) })}
                 </Button>
               ) : (
-                <Button appearance="outline" tone="neutral" onPress={onDismiss} className="flex-1">
+                <Button appearance="outline" tone="neutral" onPress={onDismiss} style={{ flex: 1 }}>
                   {t('usageLimit.tryAgain')}
                 </Button>
               )}
             </>
           ) : (
-            <Button appearance="outline" tone="neutral" onPress={onDismiss} className="flex-1">
+            <Button appearance="outline" tone="neutral" onPress={onDismiss} style={{ flex: 1 }}>
               {countdown > 0
                 ? t('usageLimit.tryAgainIn', { time: formatCountdown(countdown) })
                 : t('usageLimit.gotIt')}

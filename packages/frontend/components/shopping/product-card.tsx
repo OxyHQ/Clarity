@@ -17,7 +17,7 @@ import { Text } from '@/components/ui/text';
 import { useTranslation } from '@/hooks/useTranslation';
 import { detailPriceView, summaryPriceView } from '@/lib/products-format';
 import { useColorScheme } from '@/lib/useColorScheme';
-import { LinkButton } from '@oxy.so/bloom/button';
+import { Button } from '@oxy.so/bloom/button';
 
 export function ProductCard({
   product,
@@ -93,9 +93,16 @@ export function ProductAttribution({ source }: { source: ProductSource }) {
   const { t } = useTranslation();
   return (
     <View className="self-start">
-      <LinkButton href={source.url} target="_blank" rel="noopener" size="sm" linkTone="secondary">
+      <Button
+        appearance="plain"
+        href={source.url}
+        target="_blank"
+        rel="noopener"
+        size="sm"
+        linkTone="secondary"
+      >
         {t('shopping.resultsFrom', { name: source.name })}
-      </LinkButton>
+      </Button>
     </View>
   );
 }

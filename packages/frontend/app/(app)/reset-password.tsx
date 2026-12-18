@@ -116,7 +116,7 @@ export default function ResetPasswordScreen() {
           onPress={handleResetPassword}
           disabled={loading || !password || !confirmPassword || !token}
           loading={loading}
-          className="mt-3"
+          style={{ marginTop: 12 }}
         >
           {t('resetPassword.resetButton')}
         </Button>

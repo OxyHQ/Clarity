@@ -56,7 +56,7 @@ export function ModelSelector() {
   const powerLevel = usePowerLevelStore((state) => state.powerLevel);
   const setPowerLevel = usePowerLevelStore((state) => state.setPowerLevel);
   const onFeatureLocked = useFeatureLockedHandler();
-  const { data: features } = useAgentFeatures(CLARITY_AGENT_ID);
+  const { value: features } = useAgentFeatures(CLARITY_AGENT_ID);
 
   const locked = useMemo(
     () =>

@@ -22,7 +22,7 @@ import { formatLocations, formatPostedAt, formatSalary } from '@/lib/jobs-format
 import { useColorScheme } from '@/lib/useColorScheme';
 import { useTranslation } from '@/hooks/useTranslation';
 import { bloomIcon } from '@/lib/bloom-icon';
-import { Button, GlyphButton } from '@oxy.so/bloom/button';
+import { Button } from '@oxy.so/bloom/button';
 // Long-text listing fields are Markdown with no raw HTML (Clarity Jobs contract).
 import { Markdown } from '@oxy.so/bloom/markdown';
 
@@ -63,7 +63,10 @@ export default function JobDetailScreen() {
           className="flex-row items-center gap-3 px-4 h-14"
           style={{ maxWidth: 860, alignSelf: 'center', width: '100%' }}
         >
-          <GlyphButton
+          <Button
+            appearance="plain"
+            tone="neutral"
+            iconOnly
             icon={bloomIcon(ArrowLeft)}
             accessibilityLabel={t('common.back')}
             onPress={() => router.back()}

@@ -1,3 +1,4 @@
+import { X as CloseIcon } from 'lucide-react-native';
 import { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { View, Pressable, type ScrollViewInstance, type TextInputInstance } from 'react-native';
 import { useColorScheme } from '@/lib/useColorScheme';
@@ -13,7 +14,7 @@ import {
   DropdownMenuTrigger,
 } from '@oxy.so/bloom/dropdown-menu';
 import { Text } from '@/components/ui/text';
-import { Button, CloseButton, GlyphButton } from '@oxy.so/bloom/button';
+import { Button } from '@oxy.so/bloom/button';
 import { bloomIcon } from '@/lib/bloom-icon';
 import { PromptInput, type Attachment } from '@/components/ui/prompt-input';
 import { ScrollButton } from '@/components/ui/scroll-button';
@@ -139,13 +140,14 @@ export const ChatPageContent = ({
   const { t } = useTranslation();
   const prefetchConversation = usePrefetchConversation();
   const onFeatureLocked = useFeatureLockedHandler();
-  const { data: agentFeatures } = useAgentFeatures(CLARITY_AGENT_ID);
+  const { value: agentFeatures } = useAgentFeatures(CLARITY_AGENT_ID);
   // Clarity's conversations are Alia's, with Clarity's agent.
-  const { data: conversationsData } = useConversations({ agentId: CLARITY_AGENT_ID });
+  const { conversations } = useConversations({ agentId: CLARITY_AGENT_ID });
   const recentConversations = useMemo(() => {
-    const all = conversationsData?.pages.flatMap((p) => p.conversations) ?? [];
-    return [...all].sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime()).slice(0, 3);
-  }, [conversationsData]);
+    return [...conversations]
+      .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
+      .slice(0, 3);
+  }, [conversations]);
   // Same suggestions endpoint the old WelcomeMessage used — works with or
   // without a session (global pool when anonymous, personalized when not).
   const { data: welcomeSuggestions } = useWelcomeSuggestions();
@@ -282,7 +284,7 @@ export const ChatPageContent = ({
     if (isShowingRecent) {
       return recentConversations.map((conv) => ({
         key: conv.id,
-        eyebrow: relativeTimeAgo(conv.updatedAt),
+        eyebrow: relativeTimeAgo(new Date(conv.updatedAt)),
         title: conv.title || t('sidebar.newSearch'),
         description: conv.lastMessage,
         onPress: () => handleOpenConversation(conv.id),
@@ -505,7 +507,11 @@ export const ChatPageContent = ({
                     <View className="flex-row items-center gap-2 mb-2 px-1">
                       <Pencil size={14} className="text-primary" />
                       <Text className="text-xs text-muted-foreground flex-1">Editing message</Text>
-                      <CloseButton
+                      <Button
+                        appearance="plain"
+                        tone="neutral"
+                        iconOnly
+                        icon={bloomIcon(CloseIcon)}
                         onPress={handleCancelEdit}
                         accessibilityLabel={t('actions.cancelEdit')}
                       />
@@ -549,9 +555,12 @@ export const ChatPageContent = ({
             {!isLargeScreen && (
               <View className="py-4 pr-4 pl-1 h-14 flex-row items-center justify-between border-b border-border/50">
                 <View className="gap-x-1 flex-row items-center">
-                  <GlyphButton
+                  <Button
+                    appearance="plain"
+                    tone="neutral"
+                    iconOnly
                     size={36}
-                    glyphSize={20}
+                    iconSize={20}
                     icon={bloomIcon(Menu)}
                     onPress={() => setSidebarOpen(true)}
                     accessibilityLabel={t('actions.openMenu')}

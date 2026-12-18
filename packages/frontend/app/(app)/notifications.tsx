@@ -1,7 +1,7 @@
 import { View, ScrollView, Pressable, Platform } from 'react-native';
 import { Switch } from '@/components/ui/switch';
 import { Text } from '@/components/ui/text';
-import { Button, GlyphButton } from '@oxy.so/bloom/button';
+import { Button } from '@oxy.so/bloom/button';
 import { bloomIcon } from '@/lib/bloom-icon';
 import { useRouter } from 'expo-router';
 import {
@@ -143,9 +143,12 @@ export default function NotificationsScreen() {
           >
             {t('common.back')}
           </Button>
-          <GlyphButton
+          <Button
+            appearance="plain"
+            tone="neutral"
+            iconOnly
             icon={bloomIcon(Bell)}
-            glyphSize={18}
+            iconSize={18}
             onPress={() => setShowSettings((s) => !s)}
             accessibilityLabel={t('notifications.pushNotifications')}
           />
@@ -244,10 +247,13 @@ export default function NotificationsScreen() {
                         <Text className="text-xs text-muted-foreground">
                           {timeAgo(notification.createdAt)}
                         </Text>
-                        <GlyphButton
+                        <Button
+                          appearance="plain"
+                          tone="neutral"
+                          iconOnly
                           icon={bloomIcon(X)}
                           size={20}
-                          glyphSize={12}
+                          iconSize={12}
                           onPress={(e) => {
                             e.stopPropagation();
                             dismiss.mutate(notification.id);

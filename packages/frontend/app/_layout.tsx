@@ -1,9 +1,10 @@
+import { onlineManager } from '@tanstack/react-query';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
-import { OxyProvider, useAccountColor } from '@oxy.so/services/ui/client';
+import { OxyProvider, useAccountColor, useOnlineStatus, useOxy } from '@oxy.so/services/ui/client';
 import { BloomProvider } from '@oxy.so/bloom/provider';
 import { expoRouterScrollAdapter } from '@oxy.so/bloom/scroll/expo-router';
 import * as Linking from 'expo-linking';
@@ -17,7 +18,7 @@ import { BLOOM_THEME_PERSIST_KEY, BLOOM_THEME_STORAGE } from '@/lib/themePersist
 import { SUPPORTED_LOCALES, DEFAULT_LOCALE } from '@/lib/i18n';
 import { useI18nStore } from '@/lib/stores/i18n-store';
 import { handleLanguageError } from '@/lib/i18n/handleLanguageError';
-import { accountQueryOwnership } from '@/lib/account-query-ownership';
+import { AccountQueries } from '@/lib/account-query-ownership';
 import 'react-native-reanimated';
 import '../global.css';
 
@@ -58,6 +59,18 @@ function AppContent() {
   );
 }
 
+function SessionContent() {
+  const online = useOnlineStatus();
+  useEffect(() => onlineManager.setOnline(online), [online]);
+  const { isAuthenticated, user, activeSessionId } = useOxy();
+  const subject = isAuthenticated ? JSON.stringify([user?.id, activeSessionId]) : null;
+  return (
+    <AccountQueries subject={subject}>
+      <AppContent />
+    </AccountQueries>
+  );
+}
+
 function RootLayout() {
   const [loaded, error] = useFonts({
     SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
@@ -88,7 +101,6 @@ function RootLayout() {
       >
         <OxyProvider
           baseURL={OXY_API_URL}
-          accountQueries={accountQueryOwnership}
           clientId="oxy_dk_75cdd9996d19362e15ddedcc5ab0f4fb310de8d7b5e8523a"
           authRedirectUri={Platform.OS !== 'web' ? AUTH_REDIRECT_URI : undefined}
           language={{
@@ -98,7 +110,7 @@ function RootLayout() {
             onError: handleLanguageError,
           }}
         >
-          <AppContent />
+          <SessionContent />
         </OxyProvider>
       </BloomProvider>
     </AppErrorBoundary>
