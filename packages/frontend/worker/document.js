@@ -77,12 +77,13 @@ function staticBody({ heading, intro, sections }) {
 #static-page h1{font-size:32px;line-height:1.2}
 #static-page h2{font-size:20px;margin-top:28px;margin-bottom:4px}
 #static-page a{color:inherit;margin-right:16px}
+#static-page footer{margin-top:24px}
 @media (prefers-color-scheme:dark){#static-page{background:#100e09;color:#f9f3ea}}
 </style><h1>${escapeHtml(heading)}</h1><p>${escapeHtml(intro)}</p>${sections
     .map(({ title, text }) => `<h2>${escapeHtml(title)}</h2><p>${escapeHtml(text)}</p>`)
     .join(
       '',
-    )}<nav><a href="/">Search</a> <a href="/jobs">Jobs</a> <a href="/shopping">Shopping</a> <a href="https://oxy.so/company/transparency/policies/terms-of-service">Terms of Service</a> <a href="https://oxy.so/company/transparency/policies/privacy">Privacy Policy</a></nav></main>`;
+    )}<nav><a href="/">Search</a> <a href="/jobs">Jobs</a> <a href="/shopping">Shopping</a> <a href="https://oxy.so/company/transparency/policies/terms-of-service">Terms of Service</a> <a href="https://oxy.so/company/transparency/policies/privacy">Privacy Policy</a></nav><footer><a href="https://oxy.so/">Built by Oxy</a> <a href="https://mention.org/">Mention</a></footer></main>`;
 }
 
 /**
