@@ -60,6 +60,21 @@ describe('extractDocument', () => {
       expect(isDeclared(result.evidence[key])).toBe(true);
   });
 
+  it.each([
+    '<div role="main"><figure><img src="/cover"></figure></div>',
+    '<head><link rel="preload" as="image" fetchpriority="high" href="/cover"></head>',
+    '<article><img width="720" height="420" data-src="/cover" src="/lazy"></article>',
+    '<div itemprop="articleBody"><img width="720" height="420" src="/cover"></div>',
+  ])('finds a prominent cover on %s', (html) => {
+    expect(extractDocument(html, 'https://example.com').imageUrl).toBe('https://example.com/cover');
+  });
+  it('ignores small thumbnails, ads, hidden images and branding before a plain article photo', () => {
+    const result = extractDocument(
+      '<article><img width="650" height="45" src="/banner"><header><img width="320" height="240" src="/logo"></header><aside><img width="640" height="480" src="/ad"></aside><img width="100%" height="480" src="/placeholder"><img width="640" height="480" src="/lead"></article>',
+      'https://example.com',
+    );
+    expect(result.imageUrl).toBe('https://example.com/lead');
+  });
   it('recovers short semantic articles without taking a tracking pixel or a hidden image', () => {
     const result = extractDocument(
       `<body><article><h1>A recipe for soup</h1>

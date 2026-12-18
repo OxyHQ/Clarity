@@ -349,7 +349,7 @@ function indexMeta(document: Document) {
 const HIDDEN = 'nav, footer, aside, [hidden], [aria-hidden="true"]';
 
 function articleText(document: Document, tag: 'h1' | 'p', minimum: number): Found | undefined {
-  const selector = `article ${tag}, main ${tag}`;
+  const selector = `article ${tag}, main ${tag}, [role="main"] ${tag}`;
   for (const element of document.querySelectorAll(selector)) {
     if (element.closest(HIDDEN)) continue;
     const value = clean(element.textContent);
@@ -396,17 +396,31 @@ function responsiveImage(
   return undefined;
 }
 
+function imageSource(
+  image: NonNullable<ReturnType<Document['querySelector']>>,
+  base: string,
+): string | undefined {
+  return (
+    absolute(image.getAttribute('data-src') ?? undefined, base) ??
+    absolute(image.getAttribute('data-lazy-src') ?? undefined, base) ??
+    absolute(image.getAttribute('data-original') ?? undefined, base) ??
+    responsiveImage(image, base) ??
+    absolute(image.getAttribute('src') ?? undefined, base)
+  );
+}
+
 function articleImage(document: Document, base: string): Found | undefined {
   for (const link of [
     'link[rel~="image_src"]',
     'head link[itemprop="image"]',
     'head link[itemprop="thumbnailUrl"]',
+    'head link[rel~="preload"][as="image"][fetchpriority="high"]',
   ]) {
     const declared = absolute(content(document, link, 'href'), base);
     if (declared) return { value: declared, evidence: { source: 'html', selector: link } };
   }
   const selector =
-    'article img[fetchpriority="high"], article figure img, main figure img, article picture img, main picture img, article img[itemprop="image"], main img[itemprop="image"]';
+    ':is(article, main, [role="main"]) :is(img[fetchpriority="high"], figure img, picture img, img[itemprop="image"])';
   for (const image of document.querySelectorAll(selector)) {
     if (
       image.closest(HIDDEN) ||
@@ -416,12 +430,7 @@ function articleImage(document: Document, base: string): Found | undefined {
       })
     )
       continue;
-    const value =
-      absolute(image.getAttribute('data-src') ?? undefined, base) ??
-      absolute(image.getAttribute('data-lazy-src') ?? undefined, base) ??
-      absolute(image.getAttribute('data-original') ?? undefined, base) ??
-      responsiveImage(image, base) ??
-      absolute(image.getAttribute('src') ?? undefined, base);
+    const value = imageSource(image, base);
     if (value) return { value, evidence: { source: 'html', selector } };
   }
   const poster = 'article video[poster], main figure video[poster]';
@@ -429,6 +438,18 @@ function articleImage(document: Document, base: string): Found | undefined {
     if (video.closest(HIDDEN)) continue;
     const value = absolute(video.getAttribute('poster') ?? undefined, base);
     if (value) return { value, evidence: { source: 'html', selector: poster } };
+  }
+  // Plain article illustrations (including lazy-loaded blog covers)
+  // sometimes have no figure, social metadata or structured data.
+  const large = 'article img[width][height], [itemprop="articleBody"] img[width][height]';
+  for (const image of document.querySelectorAll(large)) {
+    if (image.closest(HIDDEN) || image.closest('header, [role="banner"], [role="navigation"]'))
+      continue;
+    const width = Number(image.getAttribute('width'));
+    const height = Number(image.getAttribute('height'));
+    if (!(width >= 320 && height >= 180 && width <= 3 * height && height <= 3 * width)) continue;
+    const value = imageSource(image, base);
+    if (value) return { value, evidence: { source: 'html', selector: large } };
   }
   return undefined;
 }

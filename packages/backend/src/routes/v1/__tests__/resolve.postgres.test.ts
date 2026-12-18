@@ -165,6 +165,50 @@ suite('resolve queue ownership on PostgreSQL and HTTP', () => {
     });
     expect(await card()).not.toHaveProperty('description');
   });
+  it('uses a leading sentence for public pages without leaking navigation, tracking links or page text', async () => {
+    const id = crypto.randomUUID();
+    const intro =
+      'Les noves línies de transport metropolità arribaran al centre de la ciutat aquest cap de setmana.';
+    const title = '![Transport](https://example.org/tracker.png)';
+    await getDb()
+      .insert(searchDocuments)
+      .values({
+        id,
+        canonicalUrl: urls[0],
+        requestedUrl: urls[0],
+        status: 'indexed',
+        documentType: 'page',
+        title,
+        fetchedAt: new Date(),
+        mainContent: 'Transport — ' + intro + ' More content.',
+      });
+    const card = async () =>
+      (await bodyOf(await resolve([urls[0]], 0, undefined, false))).data[0].document;
+    const compact = await card();
+    expect(compact).toMatchObject({ title: 'Transport', description: intro });
+    expect(compact).not.toHaveProperty('content');
+    expect(compact).not.toHaveProperty('previewText');
+    expect((await bodyOf(await resolve([urls[0]]))).data[0].document?.title).toBe(title);
+    for (const text of [
+      'Skip to content. ' + intro,
+      'Menu | Contact | ' + intro,
+      'Accept all cookies. ' + intro,
+      'window.site = { title: "Test" }; ' + intro,
+      'https://example.org/tracker ' + intro,
+      'Navigation '.repeat(60),
+    ]) {
+      await getDb()
+        .update(searchDocuments)
+        .set({ mainContent: text })
+        .where(eq(searchDocuments.id, id));
+      expect(await card()).not.toHaveProperty('description');
+    }
+    await getDb()
+      .update(searchDocuments)
+      .set({ mainContent: intro, noindex: true })
+      .where(eq(searchDocuments.id, id));
+    expect(await card()).not.toHaveProperty('description');
+  });
   it('uses the video channel on compact cards only and always prefers a supplied synopsis', async () => {
     const title = { source: 'oembed', extractedAt: new Date().toISOString() };
     await getDb()
