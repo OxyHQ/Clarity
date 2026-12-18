@@ -370,7 +370,18 @@ function responsiveImage(
     const set = element.getAttribute('data-srcset') || element.getAttribute('srcset');
     if (!set || set.length > 8192 || /data:/i.test(set)) continue;
     let best: { url: string; width: number } | undefined;
+    let density: { url: string; scale: number } | undefined;
     for (const candidate of set.split(',')) {
+      // Density sets describe the same slot. Prefer 1x over downloading
+      // the retina variant; don't mistake an undescribed URL for a width.
+      const scaled = /^(\S+)\s+(\d+(?:\.\d+)?)x$/.exec(candidate.trim());
+      if (scaled) {
+        const scale = Number(scaled[2]);
+        const url = absolute(scaled[1], base);
+        if (url && scale >= 1 && scale <= 8 && (!density || scale < density.scale))
+          density = { url, scale };
+        continue;
+      }
       const match = /^(\S+)\s+(\d{2,5})w$/.exec(candidate.trim());
       if (!match) continue;
       const width = Number(match[2]);
@@ -380,14 +391,20 @@ function responsiveImage(
         best = { url, width };
     }
     if (best) return best.url;
+    if (density) return density.url;
   }
   return undefined;
 }
 
 function articleImage(document: Document, base: string): Found | undefined {
-  const link = 'link[rel~="image_src"]';
-  const declared = absolute(content(document, link, 'href'), base);
-  if (declared) return { value: declared, evidence: { source: 'html', selector: link } };
+  for (const link of [
+    'link[rel~="image_src"]',
+    'head link[itemprop="image"]',
+    'head link[itemprop="thumbnailUrl"]',
+  ]) {
+    const declared = absolute(content(document, link, 'href'), base);
+    if (declared) return { value: declared, evidence: { source: 'html', selector: link } };
+  }
   const selector =
     'article figure img, main figure img, article picture img, main picture img, article img[itemprop="image"], main img[itemprop="image"]';
   for (const image of document.querySelectorAll(selector)) {
@@ -402,6 +419,7 @@ function articleImage(document: Document, base: string): Found | undefined {
     const value =
       absolute(image.getAttribute('data-src') ?? undefined, base) ??
       absolute(image.getAttribute('data-lazy-src') ?? undefined, base) ??
+      absolute(image.getAttribute('data-original') ?? undefined, base) ??
       responsiveImage(image, base) ??
       absolute(image.getAttribute('src') ?? undefined, base);
     if (value) return { value, evidence: { source: 'html', selector } };
