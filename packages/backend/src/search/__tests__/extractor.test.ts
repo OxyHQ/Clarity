@@ -2,6 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { declaredIconUrl, extractDocument, isDeclared } from '../extractor.js';
 
 describe('extractDocument', () => {
+  it('classifies a nested news article ahead of its embedded video and avoids hidden posters', () => {
+    const html = `<script type="application/ld+json">{"@graph":[{"@type":"VideoObject"},{"@type":"NewsArticle","headline":"Night sky"}]}</script>
+      <article><video hidden poster="/ad"></video><video poster="javascript:bad"></video><video poster="/cover.webp"></video></article>`;
+    expect(extractDocument(html, 'https://example.com/a')).toMatchObject({
+      documentType: 'news',
+      title: 'Night sky',
+      imageUrl: 'https://example.com/cover.webp',
+    });
+  });
+
   it('resolves only the image referenced by the subject in a JSON-LD graph', () => {
     const html = `<script type="application/ld+json">{"@graph":[
       {"@type":"ImageObject","@id":"#logo","url":"/logo.png"},
@@ -18,6 +28,7 @@ describe('extractDocument', () => {
   it.each([
     '<script type="application/ld+json">{"@type":"NewsArticle","image":[{}, "data:bad", {"contentUrl":"/cover"}]}</script>',
     '<head><link itemprop="thumbnailUrl" href="/cover"></head>',
+    '<article><img fetchpriority="high" src="/cover"></article>',
     '<article><figure><img data-original="/cover" src="/blank"></figure></article>',
     '<main><picture><source srcset="/large 2x, /cover 1x"><img src="/blank"></picture></main>',
   ])('uses the declared cover from %s', (html) => {

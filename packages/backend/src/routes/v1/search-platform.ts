@@ -43,7 +43,8 @@ import {
   documentIdsByUrl,
   iconHostsOf,
   publicDocument,
-  videoCard,
+  compactCard,
+  compactCardColumns,
   type DocumentCardRow,
   documentSummaryColumns,
 } from '../../search/public-document.js';
@@ -290,9 +291,9 @@ export async function fetchedDocuments(
   const usable = (row: DocumentCardRow) => row.status !== 'discovered' && row.title?.trim();
   async function loadRows(): Promise<DocumentCardRow[]> {
     if (!includeContent) {
-      return (await db.select(documentSummaryColumns).from(searchDocuments).where(where))
+      return (await db.select(compactCardColumns).from(searchDocuments).where(where))
         .filter(usable)
-        .map(videoCard);
+        .map(compactCard);
     }
     const rows = await db
       .select({ ...documentSummaryColumns, mainContent: searchDocuments.mainContent })
