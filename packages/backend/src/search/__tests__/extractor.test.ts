@@ -2,6 +2,30 @@ import { describe, expect, it } from 'vitest';
 import { declaredIconUrl, extractDocument, isDeclared } from '../extractor.js';
 
 describe('extractDocument', () => {
+  it('resolves only the image referenced by the subject in a JSON-LD graph', () => {
+    const html = `<script type="application/ld+json">{"@graph":[
+      {"@type":"ImageObject","@id":"#logo","url":"/logo.png"},
+      {"@type":"WebPage","primaryImageOfPage":{"@id":"#hero"}},
+      {"@type":"ImageObject","@id":"#hero","contentUrl":"/cover.webp"}
+    ]}</script>`;
+    const base = 'https://example.com/a';
+    const result = extractDocument(html, base);
+    expect(result.imageUrl).toBe('https://example.com/cover.webp');
+    expect(result.evidence.imageUrl?.source).toBe('json_ld');
+    expect(extractDocument(html.replace('#hero', '#missing'), base).imageUrl).toBeUndefined();
+  });
+
+  it.each([
+    '<script type="application/ld+json">{"@type":"NewsArticle","image":[{}, "data:bad", {"contentUrl":"/cover"}]}</script>',
+    '<head><link itemprop="thumbnailUrl" href="/cover"></head>',
+    '<article><figure><img data-original="/cover" src="/blank"></figure></article>',
+    '<main><picture><source srcset="/large 2x, /cover 1x"><img src="/blank"></picture></main>',
+  ])('uses the declared cover from %s', (html) => {
+    expect(extractDocument(html, 'https://example.com/a').imageUrl).toBe(
+      'https://example.com/cover',
+    );
+  });
+
   it('keeps the first usable declaration, regardless of case, attribute or duplicates', () => {
     const result = extractDocument(
       `<head>

@@ -100,10 +100,25 @@ function text(value: unknown, max: number): string | undefined {
   return clean ? clean.slice(0, max) : undefined;
 }
 
-function imageOf(value: unknown): string | undefined {
-  const first = Array.isArray(value) ? value[0] : value;
-  const url = typeof first === 'string' ? first : asRecord(first)?.url;
-  return typeof url === 'string' && url.trim() ? url.trim() : undefined;
+// An @id identifies a graph node, not an image URL. Resolve a single
+// explicit reference only, never walk cycles or pick an unrelated logo.
+function imageOf(value: unknown, images: ReadonlyMap<string, string>): string | undefined {
+  for (const item of Array.isArray(value) ? value : [value]) {
+    const node = asRecord(item);
+    const ref = typeof item === 'string' ? item : node?.['@id'];
+    for (const url of [
+      node?.contentUrl,
+      node?.url,
+      typeof ref === 'string' ? images.get(ref) : undefined,
+      item,
+    ]) {
+      if (typeof url !== 'string') continue;
+      const clean = url.trim();
+      if (clean && !clean.startsWith('#') && !/^(?!https?:)[a-z][a-z0-9+.-]*:/i.test(clean))
+        return clean;
+    }
+  }
+  return undefined;
 }
 
 function nameOf(value: unknown): string | undefined {
@@ -119,6 +134,13 @@ export function metadataFromStructuredData(
 ): ArticleMetadata {
   const all = flattenNodes(Array.isArray(structuredData) ? structuredData : [structuredData]);
   const candidates = [...all.filter(isArticle), ...all.filter((node) => !isArticle(node))];
+  const images = new Map<string, string>();
+  for (const node of all) {
+    const id = node['@id'];
+    if (typeof id !== 'string' || !typesOf(node).includes('imageobject')) continue;
+    const url = imageOf([node.contentUrl, node.url], images);
+    if (url) images.set(id, url);
+  }
   const metadata: ArticleMetadata = {};
   for (const node of candidates) {
     metadata.publishedAt ??=
@@ -134,7 +156,10 @@ export function metadataFromStructuredData(
     }
     if (isSubject(node) && !typesOf(node).includes('jobposting')) {
       metadata.description ??= text(node.description, 1_000);
-      metadata.image ??= imageOf(node.image) ?? imageOf(node.thumbnailUrl);
+      metadata.image ??=
+        imageOf(node.image, images) ??
+        imageOf(node.primaryImageOfPage, images) ??
+        imageOf(node.thumbnailUrl, images);
     }
   }
   return metadata;
