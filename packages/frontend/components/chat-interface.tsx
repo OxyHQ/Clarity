@@ -33,7 +33,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@oxy.so/bloom/dropdown-menu';
-import { Button, GlyphButton } from '@oxy.so/bloom/button';
+import { Button } from '@oxy.so/bloom/button';
 import { bloomIcon, MenuRowIcon } from '@/lib/bloom-icon';
 import Animated, {
   FadeInUp,
@@ -306,30 +306,42 @@ const ResponseActionBar = React.memo(function ResponseActionBar({
     <View className="flex-row items-center justify-between mt-2 pt-1">
       {/* Left actions */}
       <View className="flex-row items-center gap-0.5">
-        <GlyphButton
+        <Button
+          appearance="plain"
+          tone="neutral"
+          iconOnly
           size={32}
-          glyphSize={14}
+          iconSize={14}
           icon={bloomIcon(Share2)}
           onPress={handleShare}
           accessibilityLabel={t('actions.share')}
         />
-        <GlyphButton
+        <Button
+          appearance="plain"
+          tone="neutral"
+          iconOnly
           size={32}
-          glyphSize={14}
+          iconSize={14}
           icon={bloomIcon(Download)}
           onPress={handleDownload}
           accessibilityLabel={t('actions.download')}
         />
-        <GlyphButton
+        <Button
+          appearance="plain"
+          tone="neutral"
+          iconOnly
           size={32}
-          glyphSize={14}
+          iconSize={14}
           icon={bloomIcon(isCopied ? Check : Copy)}
           onPress={() => handleCopyMessage(messageId, messageText)}
           accessibilityLabel={t('actions.copy')}
         />
-        <GlyphButton
+        <Button
+          appearance="plain"
+          tone="neutral"
+          iconOnly
           size={32}
-          glyphSize={14}
+          iconSize={14}
           icon={bloomIcon(RefreshCw)}
           onPress={handleRewrite}
           accessibilityLabel={t('actions.rewrite')}
@@ -350,25 +362,34 @@ const ResponseActionBar = React.memo(function ResponseActionBar({
 
       {/* Right actions */}
       <View className="flex-row items-center gap-0.5">
-        <GlyphButton
+        <Button
+          appearance="plain"
+          tone="neutral"
+          iconOnly
           size={32}
-          glyphSize={14}
+          iconSize={14}
           icon={bloomIcon(ThumbsUp)}
           onPress={() => handleVote(messageId, 'up')}
           pressed={myVote === 'up'}
           accessibilityLabel={t('actions.goodResponse')}
         />
-        <GlyphButton
+        <Button
+          appearance="plain"
+          tone="neutral"
+          iconOnly
           size={32}
-          glyphSize={14}
+          iconSize={14}
           icon={bloomIcon(ThumbsDown)}
           onPress={() => handleVote(messageId, 'down')}
           pressed={myVote === 'down'}
           accessibilityLabel={t('actions.badResponse')}
         />
-        <GlyphButton
+        <Button
+          appearance="plain"
+          tone="neutral"
+          iconOnly
           size={32}
-          glyphSize={14}
+          iconSize={14}
           icon={bloomIcon(MoreHorizontal)}
           accessibilityLabel={t('actions.more')}
         />
@@ -599,16 +620,22 @@ const MessageRow = React.memo(function MessageRow({
           {/* Hover actions (web only) */}
           {isWeb && (
             <View className="flex-row gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity mb-1">
-              <GlyphButton
+              <Button
+                appearance="plain"
+                tone="neutral"
+                iconOnly
                 size={32}
-                glyphSize={14}
+                iconSize={14}
                 icon={bloomIcon(Pencil)}
                 onPress={() => onStartEdit?.(m.id, messageText)}
                 accessibilityLabel={t('common.edit')}
               />
-              <GlyphButton
+              <Button
+                appearance="plain"
+                tone="neutral"
+                iconOnly
                 size={32}
-                glyphSize={14}
+                iconSize={14}
                 icon={bloomIcon(isCopied ? Check : Copy)}
                 onPress={() => handleCopyMessage(m.id, messageText)}
                 accessibilityLabel={t('actions.copy')}

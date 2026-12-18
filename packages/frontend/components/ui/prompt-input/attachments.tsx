@@ -1,5 +1,7 @@
+import { bloomIcon } from '@/lib/bloom-icon';
+import { X as CloseIcon } from 'lucide-react-native';
 import { View, ScrollView, ActivityIndicator } from 'react-native';
-import { CloseButton } from '@oxy.so/bloom/button';
+import { Button } from '@oxy.so/bloom/button';
 import { Image } from 'expo-image';
 import {
   FileText,
@@ -112,7 +114,11 @@ function AttachmentItem({
             </Text>
           </View>
         )}
-        <CloseButton
+        <Button
+          appearance="plain"
+          tone="neutral"
+          iconOnly
+          icon={bloomIcon(CloseIcon)}
           onPress={onRemove}
           size="sm"
           accessibilityLabel={`Remove ${attachment.name || 'image'}`}
@@ -147,7 +153,11 @@ function AttachmentItem({
           )}
         </View>
       </View>
-      <CloseButton
+      <Button
+        appearance="plain"
+        tone="neutral"
+        iconOnly
+        icon={bloomIcon(CloseIcon)}
         onPress={onRemove}
         size="xs"
         accessibilityLabel={`Remove ${attachment.name || 'document'}`}

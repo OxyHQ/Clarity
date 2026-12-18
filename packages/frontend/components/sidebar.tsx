@@ -89,15 +89,15 @@ function buildHistoryTree(conversations: Conversation[], t: (key: string) => str
   const yesterday: Conversation[] = [];
   const earlier: Conversation[] = [];
   for (const conv of conversations) {
-    if (isToday(conv.updatedAt)) today.push(conv);
-    else if (isYesterday(conv.updatedAt)) yesterday.push(conv);
+    if (isToday(new Date(conv.updatedAt))) today.push(conv);
+    else if (isYesterday(new Date(conv.updatedAt))) yesterday.push(conv);
     else earlier.push(conv);
   }
   const toItems = (list: Conversation[]) =>
     list.map((conv) => ({
       key: conv.id,
       label: conv.title || t('sidebar.newSearch'),
-      meta: relativeMeta(conv.updatedAt, t),
+      meta: relativeMeta(new Date(conv.updatedAt), t),
     }));
 
   const folders = [
@@ -194,14 +194,13 @@ export function useSearchSidebarConfig(): SidebarProps {
   const setSidebarMode = useUIStore((s) => s.setSidebarMode);
 
   // Clarity's conversations are Alia's, with Clarity's agent.
-  const { data } = useConversations({ agentId: CLARITY_AGENT_ID });
+  const { conversations } = useConversations({ agentId: CLARITY_AGENT_ID });
   const { user, isAuthenticated, logout, showBottomSheet, oxyServices, openAccountDialog } =
     useOxy();
 
   const allConvs = React.useMemo(() => {
-    const all = data?.pages.flatMap((p) => p.conversations) ?? [];
-    return [...all].sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
-  }, [data]);
+    return [...conversations].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+  }, [conversations]);
 
   const historyTree = React.useMemo(
     () => buildHistoryTree(allConvs.slice(0, VISIBLE_HISTORY_COUNT), t),

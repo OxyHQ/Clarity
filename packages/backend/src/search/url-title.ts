@@ -7,9 +7,8 @@
  * The last path segment that reads as words becomes the title, in sentence
  * case; ids, hashes, dates and numbers are skipped, and a URL with no such
  * segment gets no title rather than a meaningless one. The document is never
- * stored: `/resolve` builds it for a `failed` URL only, its status stays
- * `failed` and its title's evidence says `url`, so no consumer mistakes it for
- * a fetched page and the next fetch replaces it.
+ * stored. Clarity marks the title's source as `url` so clients can replace
+ * it with the publisher's metadata after a successful read.
  */
 import { createHash } from 'node:crypto';
 
@@ -85,6 +84,13 @@ function routeTitle(url: URL): string | undefined {
   }
   if (url.hostname === 'nyti.ms' && /^\/[A-Za-z0-9]{6,10}$/.test(url.pathname))
     return 'The New York Times · nyti.ms' + url.pathname;
+  if (url.hostname === 'nytimes.visitlink.me' && /^\/[A-Za-z0-9]{6,10}$/.test(url.pathname))
+    return url.hostname + url.pathname;
+  if (host === 'steady.page') {
+    // The publication's slug identifies the about page, not its posts.
+    const publication = /^\/[a-z]{2}\/([a-z0-9][a-z0-9-]{1,63})\/about\/?$/.exec(url.pathname);
+    if (publication) return 'Steady · ' + publication[1];
+  }
   if (host === 'chuffed.org') {
     const project =
       /^\/project\/(\d{1,16}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})\/?$/i.exec(
@@ -119,10 +125,10 @@ export function titleFromUrl(url: string): string | undefined {
 }
 
 /**
- * The `/resolve` document for a URL Clarity could not read, or `undefined`
- * when its URL spells no title. Shaped as every other public document.
+ * A URL-only card for a visible link awaiting a fetch or a failed one.
+ * Never a stored document. The actual operation state stays on the result.
  */
-export function urlDocument(url: string) {
+export function urlDocument(url: string, status: 'failed' | 'discovered' = 'failed') {
   const title = titleFromUrl(url);
   if (!title) return undefined;
   // Two links to one resource name one card, as a fetched document would.
@@ -133,7 +139,7 @@ export function urlDocument(url: string) {
     requestedUrl: url,
     title,
     type: 'page' as const,
-    status: 'failed' as const,
+    status,
     publisher: hostOf(url)?.replace(/^www\./, ''),
     authors: [],
     evidence: { title: { source: 'url', extractedAt: new Date().toISOString() } },

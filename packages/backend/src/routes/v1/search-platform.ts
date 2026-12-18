@@ -47,6 +47,7 @@ import {
   documentSummaryColumns,
 } from '../../search/public-document.js';
 import { planDocumentImages, warmDocumentImages } from '../../search/image-cache.js';
+import { resourceUrl } from '../../search/resource-url.js';
 import { urlDocument } from '../../search/url-title.js';
 import { listNewsStories } from '../../search/news.js';
 import { MAX_URL_LENGTH, publicUrlSchema } from '../../search/query-primitives.js';
@@ -264,9 +265,27 @@ const TERMINAL_OPERATIONS: ReadonlySet<string> = new Set([
 export async function fetchedDocuments(
   urls: readonly string[],
   includeContent = true,
+  previewAlternatives?: Map<string, DocumentCardRow>,
 ): Promise<Map<string, DocumentCardRow>> {
   const db = getDb();
-  const where = answeredToAny(urls);
+  // Include known resource keys in the same indexed lookup. A shared
+  // video or tracking variant may already have a preview via another URL.
+  // Exact recorded addresses still win. Never substitute article bodies.
+  const resources = new Map<string, string>();
+  if (!includeContent && previewAlternatives)
+    for (const url of new Set(urls)) {
+      // Generic ref/source/sid parameters can select a different page.
+      // Only infer equivalence for unambiguous campaigns and known videos.
+      const address = new URL(url);
+      if (
+        !/^(?:(?:www\.|m\.)?youtube\.com|youtu\.be)$/.test(address.hostname) &&
+        [...address.searchParams.keys()].some((key) => /^(?:ref|source|src|sid|origin)$/i.test(key))
+      )
+        continue;
+      const key = resourceUrl(url);
+      if (key !== url) resources.set(url, key);
+    }
+  const where = answeredToAny([...new Set([...urls, ...resources.values()])]);
   const usable = (row: DocumentCardRow) => row.status !== 'discovered' && row.title?.trim();
   async function loadRows(): Promise<DocumentCardRow[]> {
     if (!includeContent) {
@@ -282,6 +301,7 @@ export async function fetchedDocuments(
   }
   const [fetched, recorded] = await Promise.all([loadRows(), documentIdsByUrl(db, urls)]);
   const byId = new Map(fetched.map((row) => [row.id, row]));
+  const canonical = new Map(fetched.map((row) => [row.canonicalUrl, row]));
   const byAddress = new Map<string, DocumentCardRow>();
   for (const row of fetched) {
     for (const address of [row.canonicalUrl, row.requestedUrl, row.finalUrl]) {
@@ -293,6 +313,11 @@ export async function fetchedDocuments(
     const id = recorded.get(url);
     const row = (id ? byId.get(id) : undefined) ?? byAddress.get(url);
     if (row) byUrl.set(url, row);
+    else if (!id) {
+      const key = resources.get(url);
+      const alternative = key && canonical.get(key);
+      if (alternative) previewAlternatives?.set(url, alternative);
+    }
   }
   return byUrl;
 }
@@ -301,13 +326,21 @@ router.post('/resolve', requireResourceScope('clarity:index'), async (req, res) 
   const input = parse(resolveSchema, req, res);
   if (!input) return;
   const { urls } = input;
-  const byUrl = await fetchedDocuments(urls, input.includeContent);
+  const alternatives = new Map<string, DocumentCardRow>();
+  const byUrl = await fetchedDocuments(urls, input.includeContent, alternatives);
   const unfetched = [...new Set(urls.filter((url) => !byUrl.has(url)))];
   const stale = [...new Set(urls.filter((url) => isStaleFallback(byUrl.get(url))))];
   const failed = req.resourcePrincipal
     ? await recentCrawlEndings(req.resourcePrincipal, [...unfetched, ...stale])
     : new Map<string, CrawlEnding>();
-  const missing = unfetched.filter((url) => !failed.has(url));
+  // An inferred alias must never take precedence over a recorded removal.
+  // Check it in the same crawl-ending batch as the other missing URLs.
+  for (const [url, card] of alternatives) {
+    if (failed.has(url)) continue;
+    byUrl.set(url, card);
+    if (isStaleFallback(card)) stale.push(url);
+  }
+  const missing = unfetched.filter((url) => !failed.has(url) && !byUrl.has(url));
   // A card read from oEmbed or an archived copy is answered as it is, and the
   // page is fetched again in the background so a real read can replace it.
   const refresh = stale.filter((url) => !failed.has(url));
@@ -373,9 +406,13 @@ router.post('/resolve', requireResourceScope('clarity:index'), async (req, res) 
     data: urls.map((url) => {
       const document = byUrl.get(url);
       const status = unfetchedStatus(url);
-      // A link Clarity could not read still gets the title its URL spells
-      // (search/url-title.ts); never stored, so it never stands in for a fetch.
-      const fromUrl = !document && status === 'failed' ? urlDocument(url) : undefined;
+      // A visible retry must not lose the title the failed read showed.
+      // Keep the operation queued and never synthesize cards for removals.
+      const provisional = input.visible && status === 'queued';
+      const fromUrl =
+        !document && (status === 'failed' || provisional)
+          ? urlDocument(url, provisional ? 'discovered' : 'failed')
+          : undefined;
       return document
         ? {
             url,

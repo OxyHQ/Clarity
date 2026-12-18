@@ -336,6 +336,90 @@ suite('resolve queue ownership on PostgreSQL and HTTP', () => {
     });
   });
 
+  it('reuses the canonical preview for a new campaign URL without merging distinct articles', async () => {
+    const campaign = urls[0] + '?utm_source=campaign';
+    const different = urls[0] + '?article=2&utm_source=campaign';
+    await getDb().insert(searchDocuments).values({
+      id: crypto.randomUUID(),
+      canonicalUrl: urls[0],
+      requestedUrl: urls[0],
+      status: 'indexed',
+      title: 'Published',
+      mainContent: 'Original text',
+    });
+    const result = await bodyOf(
+      await resolve(
+        [campaign, campaign, different, urls[0] + '?source=other'],
+        0,
+        undefined,
+        false,
+        true,
+      ),
+    );
+    expect(result.data[0]).toMatchObject({
+      url: campaign,
+      status: 'indexed',
+      document: { title: 'Published' },
+    });
+    expect(result.data[0]).not.toHaveProperty('operationId');
+    expect(result.data[0].document).not.toHaveProperty('content');
+    expect(result.data[1]).toEqual(result.data[0]);
+    expect(result.data[2].status).toBe('queued');
+    expect(result.data[3].status).toBe('queued');
+    const full = (await bodyOf(await resolve([campaign]))).data[0];
+    expect(full.status).toBe('queued');
+    await getDb()
+      .update(crawlPages)
+      .set({ status: 'succeeded', lastErrorCode: 'http_gone' })
+      .where(eq(crawlPages.jobId, full.operationId));
+    const [gone] = (await bodyOf(await resolve([campaign], 0, undefined, false, true))).data;
+    expect(gone.status).toBe('removed');
+    expect(gone.document).toBeUndefined();
+  });
+
+  it('keeps visible titles provisional through a retry, with no synthetic card for a removal', async () => {
+    const link = 'https://resolve-test.example/an-interesting-project';
+    const background = await bodyOf(await resolve([link]));
+    const job = background.data[0].operationId;
+    expect(background.data[0].document).toBeUndefined();
+    const read = async () =>
+      (await bodyOf(await resolve([link], 0, undefined, false, true))).data[0];
+    expect(await read()).toMatchObject({
+      status: 'queued',
+      operationId: job,
+      document: {
+        status: 'discovered',
+        title: 'An interesting project',
+        evidence: { title: { source: 'url' } },
+      },
+    });
+    await getDb()
+      .update(crawlPages)
+      .set({ status: 'failed', lastErrorCode: 'fetch_failed' })
+      .where(eq(crawlPages.jobId, job));
+    await getDb().update(crawlJobs).set({ status: 'failed' }).where(eq(crawlJobs.id, job));
+    expect(await read()).toMatchObject({
+      status: 'failed',
+      document: { status: 'failed', title: 'An interesting project' },
+    });
+    await getDb()
+      .update(crawlPages)
+      .set({ updatedAt: new Date(Date.now() - 7 * 60 * 60 * 1000) })
+      .where(eq(crawlPages.jobId, job));
+    const retry = await read();
+    expect(retry).toMatchObject({
+      status: 'queued',
+      document: { status: 'discovered', title: 'An interesting project' },
+    });
+    await getDb()
+      .update(crawlPages)
+      .set({ status: 'succeeded', lastErrorCode: 'http_gone' })
+      .where(eq(crawlPages.jobId, retry.operationId));
+    const gone = await read();
+    expect(gone.status).toBe('removed');
+    expect(gone.document).toBeUndefined();
+  });
+
   it('tries a failed URL again once the cooldown has passed', async () => {
     const first = await bodyOf(await resolve([urls[0]]));
     await getDb()

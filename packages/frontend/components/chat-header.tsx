@@ -12,7 +12,7 @@ import {
   Trash2,
   type LucideIcon,
 } from 'lucide-react-native';
-import { Button, GlyphButton } from '@oxy.so/bloom/button';
+import { Button } from '@oxy.so/bloom/button';
 import { Tabs, TabsTrigger } from '@oxy.so/bloom/tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -102,9 +102,12 @@ export function ChatHeader({
         >
           <View className="flex-row items-center gap-2">
             {!isLargeScreen && (
-              <GlyphButton
+              <Button
+                appearance="plain"
+                tone="neutral"
+                iconOnly
                 size={36}
-                glyphSize={20}
+                iconSize={20}
                 icon={bloomIcon(Menu)}
                 onPress={handleDrawerToggle}
                 accessibilityLabel={t('actions.openMenu')}
@@ -137,9 +140,12 @@ export function ChatHeader({
             {/* Left: drawer toggle (mobile) + tabs */}
             <View className="flex-row items-center gap-1">
               {!isLargeScreen && (
-                <GlyphButton
+                <Button
+                  appearance="plain"
+                  tone="neutral"
+                  iconOnly
                   size={36}
-                  glyphSize={20}
+                  iconSize={20}
                   icon={bloomIcon(Menu)}
                   onPress={handleDrawerToggle}
                   accessibilityLabel={t('actions.openMenu')}
@@ -168,9 +174,12 @@ export function ChatHeader({
             <View className="flex-row items-center gap-1">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild label={t('actions.more')}>
-                  <GlyphButton
+                  <Button
+                    appearance="plain"
+                    tone="neutral"
+                    iconOnly
                     size={32}
-                    glyphSize={18}
+                    iconSize={18}
                     icon={bloomIcon(MoreHorizontal)}
                     accessibilityLabel={t('actions.more')}
                   />

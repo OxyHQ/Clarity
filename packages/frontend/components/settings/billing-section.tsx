@@ -208,7 +208,7 @@ export function BillingSection({ refreshOnReturn = false }: { refreshOnReturn?: 
             <Button
               onPress={() => router.push('/(biglayout)/subscribe')}
               size="sm"
-              className="ml-auto"
+              style={{ marginLeft: 'auto' }}
             >
               {t('billing.upgrade')}
             </Button>
@@ -239,7 +239,7 @@ export function BillingSection({ refreshOnReturn = false }: { refreshOnReturn?: 
           appearance="outline"
           tone="neutral"
           size="sm"
-          className="self-start"
+          style={{ alignSelf: 'flex-start' }}
           trailingIcon={bloomIcon(ExternalLink)}
           onPress={() => void Linking.openURL(ALIA_USAGE_URL)}
         >

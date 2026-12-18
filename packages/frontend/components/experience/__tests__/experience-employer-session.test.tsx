@@ -20,7 +20,7 @@ vi.mock('@oxy.so/services/ui/client', () => ({
     },
   }),
   useOxy: () => ({ activeSessionId: 'alice-session' }),
-  useSupervision: () => ({ data: { self: null } }),
+  useSupervision: () => ({ value: { self: null } }),
 }));
 vi.mock('@oxy.so/bloom/button', () => ({ Button: 'Button' }));
 vi.mock('@oxy.so/bloom/avatar', () => ({ Avatar: 'Avatar' }));

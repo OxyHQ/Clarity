@@ -2,7 +2,7 @@ import { View, ScrollView, useWindowDimensions, ActivityIndicator } from 'react-
 import * as Linking from 'expo-linking';
 import { useRouter } from 'expo-router';
 import { Text } from '@/components/ui/text';
-import { Button, GlyphButton } from '@oxy.so/bloom/button';
+import { Button } from '@oxy.so/bloom/button';
 import { bloomIcon } from '@/lib/bloom-icon';
 import {
   useSubscriptionPlans,
@@ -147,9 +147,12 @@ export default function SubscribeScreen() {
       <View className="flex-1 bg-background">
         {/* Header */}
         <View className="flex-row items-center gap-3 px-4 py-3 border-b border-border">
-          <GlyphButton
+          <Button
+            appearance="plain"
+            tone="neutral"
+            iconOnly
             icon={bloomIcon(ArrowLeft)}
-            glyphSize={20}
+            iconSize={20}
             onPress={() => router.back()}
             accessibilityLabel={t('subscribe.back')}
           />
@@ -218,7 +221,7 @@ export default function SubscribeScreen() {
                     )),
                   )}
                   <Button
-                    className="mt-4"
+                    style={{ marginTop: 16 }}
                     appearance={plan.isFeatured ? 'solid' : 'outline'}
                     tone={plan.isFeatured ? 'accent' : 'neutral'}
                     disabled={isCurrent || checkoutMutation.isPending}

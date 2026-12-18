@@ -7,7 +7,7 @@ import { useCallback } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Clock, Heart, MoreHorizontal, Newspaper } from 'lucide-react-native';
-import { GlyphButton } from '@oxy.so/bloom/button';
+import { Button } from '@oxy.so/bloom/button';
 
 import type { NewsStory } from '@clarity/shared-types';
 
@@ -176,8 +176,18 @@ export function NewsCard({ article, featured }: { article: Article; featured?: b
             ) : null}
           </View>
           <View className="flex-row items-center">
-            <GlyphButton icon={bloomIcon(Heart)} size={32} accessibilityLabel={t('actions.like')} />
-            <GlyphButton
+            <Button
+              appearance="plain"
+              tone="neutral"
+              iconOnly
+              icon={bloomIcon(Heart)}
+              size={32}
+              accessibilityLabel={t('actions.like')}
+            />
+            <Button
+              appearance="plain"
+              tone="neutral"
+              iconOnly
               icon={bloomIcon(MoreHorizontal)}
               size={32}
               accessibilityLabel={t('actions.more')}

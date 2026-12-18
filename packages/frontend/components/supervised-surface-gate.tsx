@@ -46,7 +46,7 @@ function CurrentSessionGate({
     activeSessionId,
     accountId: user?.id,
     kind: user?.kind,
-    state: supervision.data,
+    state: supervision.value,
   });
   if (access === 'ordinary') return children;
   return (
@@ -61,12 +61,12 @@ function CurrentSessionGate({
                 {t('supervisedAccess.title')}
               </Text>
               {access === 'pending' ? (
-                supervision.isError ? (
+                supervision.status === 'error' ? (
                   <>
                     <Text accessibilityRole="alert" className="text-muted-foreground">
                       {t('supervisedAccess.error')}
                     </Text>
-                    <Button onPress={() => void supervision.refetch()}>{t('common.retry')}</Button>
+                    <Button onPress={() => void supervision.refresh()}>{t('common.retry')}</Button>
                   </>
                 ) : (
                   <Loading />

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Pressable, type TextInputInstance } from 'react-native';
 import { KeyboardAvoidingView } from '@/lib/keyboard';
 import { Maximize2, Minimize2 } from 'lucide-react-native';
-import { GlyphButton } from '@oxy.so/bloom/button';
+import { Button } from '@oxy.so/bloom/button';
 import { cn } from '@/lib/utils';
 import { bloomIcon } from '@/lib/bloom-icon';
 import { PromptInputContext, type Attachment } from './context';
@@ -229,9 +229,12 @@ export function PromptInput({
         {...props}
       >
         {showExpandIcon && !disabled && (
-          <GlyphButton
+          <Button
+            appearance="plain"
+            tone="neutral"
+            iconOnly
             size={28}
-            glyphSize={16}
+            iconSize={16}
             icon={bloomIcon(Maximize2)}
             onPress={() => setShowFullscreen(true)}
             accessibilityLabel={t('actions.expand')}
@@ -256,7 +259,7 @@ export function PromptInput({
           <Wrapper {...wrapperProps}>
             {leadingAddMenu ? (
               <View className="flex-row items-end gap-2">
-                <PromptInputAddMenu iconSize={20} className="h-10 w-10 rounded-full border" />
+                <PromptInputAddMenu outlined />
                 <View className="flex-1">
                   {autocomplete && autocompletePosition === 'top' && (
                     <PromptInputAutocomplete position="top" />
@@ -280,9 +283,12 @@ export function PromptInput({
 
       {showFullscreen && (
         <View className="fixed inset-0 z-[9998] bg-background">
-          <GlyphButton
+          <Button
+            appearance="plain"
+            tone="neutral"
+            iconOnly
             size={36}
-            glyphSize={20}
+            iconSize={20}
             icon={bloomIcon(Minimize2)}
             onPress={() => setShowFullscreen(false)}
             accessibilityLabel={t('actions.collapse')}

@@ -7,10 +7,9 @@ import { useTranslation } from '@/hooks/useTranslation';
 export type ScrollButtonProps = {
   isAtBottom: boolean;
   onScrollToBottom: () => void;
-  className?: string;
 };
 
-function ScrollButton({ className, isAtBottom, onScrollToBottom }: ScrollButtonProps) {
+function ScrollButton({ isAtBottom, onScrollToBottom }: ScrollButtonProps) {
   const { t } = useTranslation();
   if (isAtBottom) return null;
 
@@ -24,7 +23,6 @@ function ScrollButton({ className, isAtBottom, onScrollToBottom }: ScrollButtonP
         icon={bloomIcon(ChevronDown)}
         onPress={onScrollToBottom}
         accessibilityLabel={t('actions.scrollToBottom')}
-        className={className}
       />
     </Animated.View>
   );
