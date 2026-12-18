@@ -6,7 +6,13 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { closePostgres, connectPostgres, getDb } from '../../../db/index.js';
 import { imageKey } from '../../../search/image-cache.js';
-import { crawlJobs, crawlPages, searchDocuments, imageCache } from '../../../db/schema/index.js';
+import {
+  crawlJobs,
+  crawlPages,
+  searchDocuments,
+  searchChunks,
+  imageCache,
+} from '../../../db/schema/index.js';
 import type { ClarityResourcePrincipal } from '../../../middleware/resource-auth.js';
 
 let principal: Extract<ClarityResourcePrincipal, { kind: 'service' }>;
@@ -100,6 +106,64 @@ suite('resolve queue ownership on PostgreSQL and HTTP', () => {
     expect(result.data[0].document).not.toHaveProperty('content');
     expect(result.data[1]).toEqual(result.data[0]);
     expect(result.data[2].status).toBe('queued');
+  });
+  it('recovers a bounded compact description from an indexed article or its first chunk only', async () => {
+    const id = crypto.randomUUID();
+    const fetchedAt = new Date();
+    const title = 'Les estrelles';
+    const intro =
+      'La pluja de meteors començarà aquest cap de setmana i serà visible des de tot el país.';
+    const text = title + ' — ' + intro + ' Detalls.'.repeat(180);
+    await getDb().insert(searchDocuments).values({
+      id,
+      canonicalUrl: urls[0],
+      requestedUrl: urls[0],
+      status: 'indexed',
+      documentType: 'news',
+      title,
+      fetchedAt,
+      mainContent: text,
+    });
+    const card = async () =>
+      (await bodyOf(await resolve([urls[0]], 0, undefined, false))).data[0].document;
+    const first = await card();
+    expect(first).toMatchObject({
+      description: expect.stringMatching(/^La pluja.*…$/u),
+      evidence: {
+        description: {
+          source: 'readability',
+          selector: 'excerpt',
+          extractedAt: fetchedAt.toISOString(),
+        },
+      },
+    });
+    expect(first).not.toHaveProperty('content');
+    expect(first).not.toHaveProperty('previewText');
+    expect((await bodyOf(await resolve([urls[0]]))).data[0].document).not.toHaveProperty(
+      'description',
+    );
+    const change = (values: Partial<typeof searchDocuments.$inferInsert>) =>
+      getDb().update(searchDocuments).set(values).where(eq(searchDocuments.id, id));
+    await change({ mainContent: null });
+    await getDb().insert(searchChunks).values({
+      id: crypto.randomUUID(),
+      documentId: id,
+      position: 0,
+      startOffset: 0,
+      endOffset: text.length,
+      text,
+      extractorVersion: 'test',
+    });
+    expect(await card()).toEqual(first);
+    await change({ noindex: true });
+    expect(await card()).not.toHaveProperty('description');
+    await change({ noindex: false, status: 'blocked' });
+    expect(await card()).not.toHaveProperty('description');
+    await change({
+      status: 'indexed',
+      mainContent: 'We use cookies to improve your experience. ' + intro,
+    });
+    expect(await card()).not.toHaveProperty('description');
   });
   it('uses the video channel on compact cards only and always prefers a supplied synopsis', async () => {
     const title = { source: 'oembed', extractedAt: new Date().toISOString() };

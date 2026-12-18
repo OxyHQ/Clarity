@@ -49,6 +49,52 @@ export const searchResultColumns = {
   )`,
 };
 
+// Read at most the same prefix used by search snippets, and only for
+// indexed articles without a summary. CASE also keeps the chunk subquery
+// off the normal card path. Never expose the prefix as document content.
+export const compactCardColumns = {
+  ...documentSummaryColumns,
+  previewText: sql<string | null>`case when ${searchDocuments.status} = 'indexed'
+    and not ${searchDocuments.noindex}
+    and ${searchDocuments.documentType} in ('news', 'article', 'recipe', 'documentation')
+    and nullif(btrim(${searchDocuments.description}), '') is null
+    then ${searchResultColumns.mainContent} end`,
+};
+
+export function compactCard({
+  previewText,
+  ...row
+}: DocumentCardRow & { previewText: string | null }): DocumentCardRow {
+  if (!previewText) return videoCard(row);
+  const observed = row.fetchedAt ?? row.indexedAt;
+  const title = row.title?.replace(/\s+/gu, ' ').trim();
+  if (!observed || !title) return row;
+  let body = previewText.replace(/\s+/gu, ' ').trim();
+  if (body.startsWith(title) && /^[\s:|–—-]/u.test(body.slice(title.length)))
+    body = body.slice(title.length).replace(/^[\s:|–—-]+/u, '');
+  const description = excerpt(body);
+  if (
+    !description ||
+    description.length < 48 ||
+    /^(?:accept (?:all )?cookies|we use cookies|enable javascript|sign in to|please (?:enable|verify)|access denied|just a moment|checking your browser|subscribe to|utilizamos cookies|aceptar cookies|inicia sesi[oó]n|inicia sessi[oó] per|fem servir galetes|utilitzem galetes)\b/iu.test(
+      description,
+    )
+  )
+    return row;
+  return {
+    ...row,
+    description,
+    fieldEvidence: {
+      ...(row.fieldEvidence as Record<string, unknown>),
+      description: {
+        source: 'readability',
+        selector: 'excerpt',
+        extractedAt: observed.toISOString(),
+      },
+    },
+  };
+}
+
 /**
  * The documents that answered to any of these URLs. A crawl stores a page under
  * its canonical URL, which a redirect or a `<link rel=canonical>` can make

@@ -8,7 +8,7 @@ import {
   metadataFromStructuredData,
   plausibleDate,
 } from './article-metadata.js';
-import { hasJobPosting } from './jobs/extract.js';
+import { flattenNodes, typesOf } from './jobs/extract.js';
 import { storableUrl } from './query-primitives.js';
 
 export interface FieldEvidence {
@@ -406,7 +406,7 @@ function articleImage(document: Document, base: string): Found | undefined {
     if (declared) return { value: declared, evidence: { source: 'html', selector: link } };
   }
   const selector =
-    'article figure img, main figure img, article picture img, main picture img, article img[itemprop="image"], main img[itemprop="image"]';
+    'article img[fetchpriority="high"], article figure img, main figure img, article picture img, main picture img, article img[itemprop="image"], main img[itemprop="image"]';
   for (const image of document.querySelectorAll(selector)) {
     if (
       image.closest(HIDDEN) ||
@@ -423,6 +423,12 @@ function articleImage(document: Document, base: string): Found | undefined {
       responsiveImage(image, base) ??
       absolute(image.getAttribute('src') ?? undefined, base);
     if (value) return { value, evidence: { source: 'html', selector } };
+  }
+  const poster = 'article video[poster], main figure video[poster]';
+  for (const video of document.querySelectorAll(poster)) {
+    if (video.closest(HIDDEN)) continue;
+    const value = absolute(video.getAttribute('poster') ?? undefined, base);
+    if (value) return { value, evidence: { source: 'html', selector: poster } };
   }
   return undefined;
 }
@@ -460,26 +466,18 @@ function absolute(value: string | undefined, base: string): string | undefined {
 }
 
 function classify(values: unknown[]): ExtractedDocument['documentType'] {
-  const types = values
-    .flatMap((value) => {
-      if (!value || typeof value !== 'object') return [];
-      const type = (value as Record<string, unknown>)['@type'];
-      return Array.isArray(type)
-        ? type.filter((item): item is string => typeof item === 'string')
-        : typeof type === 'string'
-          ? [type]
-          : [];
-    })
-    .map((type) => type.toLowerCase());
-  if (hasJobPosting(values)) return 'job';
+  // The article and its cover can be siblings under @graph. Use the same
+  // bounded traversal as metadata extraction, including the job guard.
+  const types = flattenNodes(values).flatMap(typesOf);
+  if (types.includes('jobposting')) return 'job';
   if (types.some((type) => type.includes('newsarticle'))) return 'news';
+  if (types.includes('techarticle')) return 'documentation';
   if (types.some((type) => type.includes('article'))) return 'article';
   if (types.some((type) => type.includes('product'))) return 'product';
   if (types.some((type) => type.includes('video'))) return 'video';
   if (types.some((type) => type.includes('event'))) return 'event';
   if (types.some((type) => type.includes('recipe'))) return 'recipe';
   if (types.some((type) => type.includes('person') || type.includes('profile'))) return 'profile';
-  if (types.some((type) => type.includes('techarticle') || type.includes('api')))
-    return 'documentation';
+  if (types.some((type) => type.includes('api'))) return 'documentation';
   return 'page';
 }
