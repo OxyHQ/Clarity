@@ -41,6 +41,25 @@ describe('extractDocument', () => {
     expect(isDeclared(result.evidence.imageUrl)).toBe(false);
   });
 
+  it('recovers a bounded responsive hero without picking tracking pixels or hidden pictures', () => {
+    const base = 'https://example.com/news';
+    const html =
+      '<article><picture hidden><img src="/ad.jpg"></picture><picture><source srcset="/tiny 64w, /big 1920w, /card 720w, /small 320w"><img src="data:image/png,abc"></picture></article>';
+    expect(extractDocument(html, base).imageUrl).toBe('https://example.com/card');
+    expect(
+      extractDocument('<meta property="og:image" content="/preferred">' + html, base).imageUrl,
+    ).toBe('https://example.com/preferred');
+    expect(
+      extractDocument('<main><img itemprop="image" data-lazy-src="/cover"></main>', base).imageUrl,
+    ).toBe('https://example.com/cover');
+    expect(
+      extractDocument(
+        '<article><figure><img data-srcset="javascript:bad 700w, https://user@example.com/img 900w, /tiny 60w"></figure></article>',
+        base,
+      ).imageUrl,
+    ).toBeUndefined();
+  });
+
   it('extracts canonical metadata, JSON-LD and readable content', () => {
     const result = extractDocument(
       `<!doctype html><html lang="es"><head>

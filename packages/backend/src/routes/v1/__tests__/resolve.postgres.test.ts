@@ -101,6 +101,43 @@ suite('resolve queue ownership on PostgreSQL and HTTP', () => {
     expect(result.data[1]).toEqual(result.data[0]);
     expect(result.data[2].status).toBe('queued');
   });
+  it('uses the video channel on compact cards only and always prefers a supplied synopsis', async () => {
+    const title = { source: 'oembed', extractedAt: new Date().toISOString() };
+    await getDb()
+      .insert(searchDocuments)
+      .values({
+        id: crypto.randomUUID(),
+        canonicalUrl: urls[0],
+        requestedUrl: urls[0],
+        status: 'indexed',
+        documentType: 'video',
+        title: 'Night skies',
+        publisherName: 'Video',
+        authors: [{ name: 'Astronomy Lab' }],
+        fieldEvidence: { title },
+      });
+    const read = async (full = false) =>
+      (await bodyOf(await resolve([urls[0]], 0, undefined, full))).data[0].document;
+    expect(await read()).toMatchObject({
+      description: 'Astronomy Lab · Video',
+      evidence: { title, description: { ...title, selector: 'author_name' } },
+    });
+    expect(await read(true)).not.toHaveProperty('description');
+    await getDb()
+      .update(searchDocuments)
+      .set({ description: 'Watch the night sky.' })
+      .where(eq(searchDocuments.canonicalUrl, urls[0]));
+    expect(await read()).toMatchObject({
+      description: 'Watch the night sky.',
+      evidence: { title },
+    });
+    await getDb()
+      .update(searchDocuments)
+      .set({ description: null, authors: [{ name: 'https://example.net/tracker' }] })
+      .where(eq(searchDocuments.canonicalUrl, urls[0]));
+    expect(await read()).not.toHaveProperty('description');
+  });
+
   it('keeps the document but does not advertise an image known to be unavailable', async () => {
     const imageUrl = 'https://resolve-test.example/' + crypto.randomUUID() + '.png';
     const key = imageKey(imageUrl);
