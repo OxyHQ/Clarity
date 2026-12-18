@@ -311,6 +311,17 @@ suite('resolve queue ownership on PostgreSQL and HTTP', () => {
       error: { code: 'active_crawl_quota_exceeded', retryable: true },
     });
     expect(body.data[1].operationId).toBeUndefined();
+    const visible = await resolve(
+      [urls[0], 'https://resolve-test.example/new-city-garden'],
+      0,
+      undefined,
+      false,
+      true,
+    );
+    expect((await bodyOf(visible)).data[1]).toMatchObject({
+      status: 'throttled',
+      document: { status: 'discovered', title: 'New city garden' },
+    });
   });
   it('still rejects an entirely unqueued request when active quota is full', async () => {
     await resolve([urls[0]]);
@@ -475,6 +486,16 @@ suite('resolve queue ownership on PostgreSQL and HTTP', () => {
       status: 'failed',
       error: { code: 'fetch_unavailable', retryable: true },
     });
+    expect(unavailable.error?.retryAfterSeconds).toBeGreaterThan(1700);
+    expect(unavailable.error?.retryAfterSeconds).toBeLessThanOrEqual(1800);
+    await getDb()
+      .update(crawlPages)
+      .set({ updatedAt: new Date(Date.now() - 29 * 60_000) })
+      .where(and(eq(crawlPages.jobId, first.data[0].operationId), eq(crawlPages.url, urls[0])));
+    const [later] = (await bodyOf(await resolve([urls[0]]))).data;
+    expect(later.error?.retryAfterSeconds).toBeGreaterThan(0);
+    expect(later.error?.retryAfterSeconds).toBeLessThanOrEqual(60);
+    expect(removed.error?.retryAfterSeconds).toBeUndefined();
     expect(removed).toMatchObject({
       status: 'removed',
       error: { code: 'http_gone', retryable: false },

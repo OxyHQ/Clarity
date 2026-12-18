@@ -74,6 +74,22 @@ function words(segment: string): string | undefined {
 // (the handle can be replaced), a campaign name, or any page contents.
 function routeTitle(url: URL): string | undefined {
   if (url.port || url.username || url.password) return undefined;
+  // A wiki path is itself a page title, including single-word subjects
+  // and named files. Keep the original spelling, never a query or subpath.
+  if (url.pathname.startsWith('/wiki/')) {
+    try {
+      const title = decodeURIComponent(url.pathname.slice(6)).replaceAll('_', ' ').trim();
+      if (
+        /^[\p{L}\p{N}][\p{L}\p{M}\p{N} .,:()'’-]{2,139}$/u.test(title) &&
+        /\p{L}{3}/u.test(title) &&
+        !isOpaque(title) &&
+        !title.includes('..')
+      )
+        return title;
+    } catch {
+      return undefined;
+    }
+  }
   const host = url.hostname.replace(/^www\./, '');
   if (host === 'x.com' || host === 'twitter.com') {
     const status =
