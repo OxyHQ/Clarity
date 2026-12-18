@@ -2,6 +2,7 @@ import { getTableColumns, inArray, type SQL, sql } from 'drizzle-orm';
 
 import { type ClarityExecutor, getDb } from '../db/index.js';
 import { searchDocuments, searchDocumentUrls } from '../db/schema/index.js';
+import { cleanAuthors } from './article-metadata.js';
 import { excerpt } from './query-primitives.js';
 import { hostOf, hostsWithIcons, siteIconUrl } from './site-icons.js';
 import { publicImageUrl } from './image-cache.js';
@@ -96,6 +97,42 @@ export async function recordDocumentUrls(
       target: searchDocumentUrls.url,
       set: { documentId, updatedAt: new Date() },
     });
+}
+
+/**
+ * Some video providers return a channel and a thumbnail but no synopsis.
+ * Use that attribution only on compact cards. Leave stored metadata and
+ * full-document reads unchanged, and identify the source of the byline.
+ */
+export function videoCard(row: DocumentCardRow): DocumentCardRow {
+  if (
+    row.documentType !== 'video' ||
+    row.status !== 'indexed' ||
+    row.description?.trim() ||
+    !row.authors?.length
+  )
+    return row;
+  const evidence = row.fieldEvidence as Record<
+    string,
+    { source?: string; extractedAt?: string }
+  > | null;
+  const origin = evidence?.title;
+  if (origin?.source !== 'oembed' || !origin.extractedAt) return row;
+  const author = cleanAuthors(row.authors)[0]?.name;
+  if (!author || author.toLowerCase() === row.title?.trim().toLowerCase()) return row;
+  const provider = row.publisherName?.trim();
+  const description =
+    provider && provider.toLowerCase() !== author.toLowerCase()
+      ? author + ' · ' + provider
+      : author;
+  return {
+    ...row,
+    description,
+    fieldEvidence: {
+      ...evidence,
+      description: { source: 'oembed', selector: 'author_name', extractedAt: origin.extractedAt },
+    },
+  };
 }
 
 /** The hosts among these documents whose favicon Clarity serves. */

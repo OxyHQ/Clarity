@@ -359,11 +359,37 @@ function articleText(document: Document, tag: 'h1' | 'p', minimum: number): Foun
   return undefined;
 }
 
+// Many publishers leave a transparent placeholder in src. Prefer a
+// declared medium-sized rendition to downloading the largest original.
+function responsiveImage(
+  image: NonNullable<ReturnType<Document['querySelector']>>,
+  base: string,
+): string | undefined {
+  const sources = image.closest('picture')?.querySelectorAll('source') ?? [];
+  for (const element of [image, ...sources]) {
+    const set = element.getAttribute('data-srcset') || element.getAttribute('srcset');
+    if (!set || set.length > 8192 || /data:/i.test(set)) continue;
+    let best: { url: string; width: number } | undefined;
+    for (const candidate of set.split(',')) {
+      const match = /^(\S+)\s+(\d{2,5})w$/.exec(candidate.trim());
+      if (!match) continue;
+      const width = Number(match[2]);
+      const url = absolute(match[1], base);
+      if (!url || width < 240) continue;
+      if (!best || (best.width < 640 ? width > best.width : width >= 640 && width < best.width))
+        best = { url, width };
+    }
+    if (best) return best.url;
+  }
+  return undefined;
+}
+
 function articleImage(document: Document, base: string): Found | undefined {
   const link = 'link[rel~="image_src"]';
   const declared = absolute(content(document, link, 'href'), base);
   if (declared) return { value: declared, evidence: { source: 'html', selector: link } };
-  const selector = 'article figure img, main figure img';
+  const selector =
+    'article figure img, main figure img, article picture img, main picture img, article img[itemprop="image"], main img[itemprop="image"]';
   for (const image of document.querySelectorAll(selector)) {
     if (
       image.closest(HIDDEN) ||
@@ -375,6 +401,8 @@ function articleImage(document: Document, base: string): Found | undefined {
       continue;
     const value =
       absolute(image.getAttribute('data-src') ?? undefined, base) ??
+      absolute(image.getAttribute('data-lazy-src') ?? undefined, base) ??
+      responsiveImage(image, base) ??
       absolute(image.getAttribute('src') ?? undefined, base);
     if (value) return { value, evidence: { source: 'html', selector } };
   }
