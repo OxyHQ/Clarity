@@ -50,13 +50,13 @@ export const searchResultColumns = {
 };
 
 // Read at most the same prefix used by search snippets, and only for
-// indexed articles without a summary. CASE also keeps the chunk subquery
+// indexed pages without a summary. CASE also keeps the chunk subquery
 // off the normal card path. Never expose the prefix as document content.
 export const compactCardColumns = {
   ...documentSummaryColumns,
   previewText: sql<string | null>`case when ${searchDocuments.status} = 'indexed'
     and not ${searchDocuments.noindex}
-    and ${searchDocuments.documentType} in ('news', 'article', 'recipe', 'documentation')
+    and ${searchDocuments.documentType} in ('news', 'article', 'recipe', 'documentation', 'page')
     and nullif(btrim(${searchDocuments.description}), '') is null
     then ${searchResultColumns.mainContent} end`,
 };
@@ -65,6 +65,11 @@ export function compactCard({
   previewText,
   ...row
 }: DocumentCardRow & { previewText: string | null }): DocumentCardRow {
+  // A share title can be a Markdown image or link. Keep only the
+  // publisher's label, never a tracking URL or a broken image literal.
+  if (row.title) {
+    row.title = row.title.replace(/^!?\[([^\]\n]{1,200})\]\(https?:\/\/[^\s]+\)(?=\s|$)/iu, '$1');
+  }
   if (!previewText) return videoCard(row);
   const observed = row.fetchedAt ?? row.indexedAt;
   const title = row.title?.replace(/\s+/gu, ' ').trim();
@@ -72,6 +77,21 @@ export function compactCard({
   let body = previewText.replace(/\s+/gu, ' ').trim();
   if (body.startsWith(title) && /^[\s:|–—-]/u.test(body.slice(title.length)))
     body = body.slice(title.length).replace(/^[\s:|–—-]+/u, '');
+  if (body.toLowerCase() === title.toLowerCase()) return row;
+  // Generic pages include navigation, login forms and code. Take only
+  // complete prose at the start, never a menu or a script as the card.
+  if (row.documentType === 'page') {
+    const lead = body.slice(0, 301).match(/^.{47,298}?[.!?。！？](?=\s|$)/u)?.[0];
+    if (
+      !lead ||
+      /[{}<>|]|https?:\/\/|\b(?:cookies?|privacy policy|sign in|log in|javascript|access denied|skip to|all rights reserved|accept all|iniciar sesi[oó]n|inicia sessi[oó]|galetes|navigation|menu|menú)\b/iu.test(
+        lead,
+      ) ||
+      (lead.match(/\p{L}+/gu)?.length ?? 0) < 8
+    )
+      return row;
+    body = lead;
+  }
   const description = excerpt(body);
   if (
     !description ||
