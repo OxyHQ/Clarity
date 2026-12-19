@@ -281,6 +281,8 @@ describe('architecture gates', () => {
       'CLOUDFLARE_API_TOKEN',
       'GITHUB_TOKEN',
       'NPM_TOKEN',
+      // The test account's password: the Android release signs it in for its signed-in smoke on an emulator (oxy#2785).
+      'OXY_TEST_ACCOUNT_PASSWORD',
     ];
     const workflowsRoot = join(repoRoot, '.github', 'workflows');
     const workflows = readdirSync(workflowsRoot)
