@@ -12,8 +12,9 @@ A product feed is a public shop catalogue Clarity polls: a Shopify store's
 `/meta.json` and `/products.json`, or the Steam store's game search for one
 market. Clarity reads it under robots.txt for ClarityBot (`Content-Signal:
 search=no` and `Crawl-delay` honoured, the delay shared across every feed on an
-origin), at the provider's own polite pause, and keeps each document exactly as
-the source served it. It does not price, match or identify anything: Mercaria
+origin), at the provider's own polite pause, and keeps the source's documents.
+A Shopify product keeps only what identifies and prices it (see [What a Shopify
+record keeps](#what-a-shopify-record-keeps)). It does not price, match or identify anything: Mercaria
 pulls the documents through `@clarity.surf/sdk` and reads them with its own
 mapping, so variants, prices and identity mean what Mercaria says.
 
@@ -32,8 +33,50 @@ mapping, so variants, prices and identity mean what Mercaria says.
 
 | Kind | Identifier | `meta` | One record | Bound |
 |---|---|---|---|---|
-| `shopify_storefront` | store domain | the store's `/meta.json` (must name a currency) | one `/products.json` product object, keyed by product id | 40 pages (10,000 products) a poll; a larger store finishes over the next polls |
+| `shopify_storefront` | store domain | the store's `/meta.json` (must name a currency), reduced | one `/products.json` product, reduced, keyed by product id | 40 pages (10,000 products) a poll; a larger store finishes over the next polls |
 | `steam_store` | market country (`ES`, `PT`, `FR`, `IT`, `DE`, `GB`, `US`) | `{ country, currency, language }` | `{ html }`, one search row, keyed by app id; bundles skipped | the first 10,000 games in Steam's relevance order |
+
+## What a Shopify record keeps
+
+The photos and the descriptions on a storefront are the merchant's own work, so
+Clarity never stores them. `shopifyProductDocument` in `providers.ts` copies an
+**allowlist** of plain values; every other field, including any Shopify adds
+later, is dropped before anything is written.
+
+| Document | Kept | Never kept |
+|---|---|---|
+| Product | `id`, `title`, `handle`, `updated_at`, `variants` | `images`, `image`, `body_html` or any description, vendor, type, tags, options, dates other than `updated_at` |
+| Variant | `id`, `title`, `price`, `compare_at_price`, `available` | `featured_image`, `image_id`, SKU, barcode, weight, option values |
+| `meta` | `name`, `currency`, `country`, `domain`, `url` | the store description, shipping countries, counts |
+
+The link back to the store is `https://<identifier>/products/<handle>`.
+Migration `0068_strip_shopify_storefront_records.sql` (`post`) rewrote every
+record and `meta` an earlier poll stored to exactly that shape; it is idempotent
+and leaves `steam_store` alone. Adding a field to the allowlist is a decision
+about what Clarity may store: extend `shopify-crawl.test.ts` and
+`providers.test.ts`, which pin the list, with it.
+
+## How lightly a store is read
+
+- **robots.txt first, on every request.** `politeRead` reads the origin's
+  robots.txt for ClarityBot (the ClarityBot group, else `*`; longest rule wins,
+  `Allow` on a tie) and refuses a path it disallows, `/meta.json` and
+  `/products.json?…` included, before sending it. `Content-Signal: search=no`, or
+  a robots.txt that cannot be read (5xx), refuses the whole origin; a missing one
+  (4xx) allows it. A refusal fails the poll and the feed backs off at least six
+  hours.
+- **Crawl-delay spaces requests as they are sent.** The delay is shared by every
+  feed on an origin, and counted from when a request goes out, never from when it
+  queued; the provider's own pause (two seconds) applies on top.
+- **Few requests.** robots.txt once a day per origin, `/meta.json` once per walk,
+  then one `/products.json?limit=250` request per page (the largest page Shopify
+  serves), at most 40 pages a poll, a walk every six hours at most.
+- **A store that pushes back is left alone.** Any non-200 answer (429 and 503
+  included) fails the poll at once, with no retry, and the next poll waits at
+  least six hours. Only a connection that fails before any answer is retried.
+- **No conditional requests.** A `304` for a page would leave its products
+  unseen, and a finished walk prunes what it did not see, so a page is always read
+  whole.
 
 ## A poll is a walk; only a finished walk prunes
 

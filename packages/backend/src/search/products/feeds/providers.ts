@@ -4,10 +4,17 @@
  * robots.txt and a polite pace, and these functions only name the requests and
  * cut the bodies.
  *
- * Nothing here interprets a document commercially. A Shopify product object is
- * kept exactly as `/products.json` served it, a Steam search row exactly as the
- * store rendered it; what they MEAN (a variant's price, an app's market) is the
- * consumer's reading — Mercaria's, through `@clarity.surf/sdk`.
+ * Nothing here interprets a document commercially: what a document MEANS (a
+ * variant's price, an app's market) is the consumer's reading — Mercaria's,
+ * through `@clarity.surf/sdk`.
+ *
+ * What a Shopify storefront document KEEPS is an allowlist, not a scrub: the
+ * product's name, price and availability (and its variants'), and the ids that
+ * tie it to its source (`id`, `handle` — the link back is
+ * `https://<store>/products/<handle>` — and `updated_at`). The store's photos and
+ * its descriptions are the merchant's creative work; Clarity never stores them,
+ * so a field Shopify adds tomorrow is dropped until someone decides to keep it.
+ * A Steam search row is kept as the store rendered it.
  */
 
 import type { ProductFeedKind } from '@clarity/shared-types';
@@ -68,6 +75,50 @@ function isObject(value: unknown): value is Record<string, unknown> {
 /** `/products.json` serves at most 250 a page. */
 export const SHOPIFY_PAGE_SIZE = 250;
 
+type Primitive = string | number | boolean;
+
+/** The fields of `source` named by `keys` whose values are plain strings, numbers or booleans. */
+function pickPrimitives(source: Record<string, unknown>, keys: readonly string[]) {
+  const picked: Record<string, Primitive> = {};
+  for (const key of keys) {
+    const value = source[key];
+    if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean')
+      picked[key] = value;
+  }
+  return picked;
+}
+
+/**
+ * What of a store's `/meta.json` Clarity keeps: who the store is and the currency
+ * its prices are in. Its description, shipping countries and counts are dropped.
+ * Mirrored by migration `0068_strip_shopify_storefront_records.sql`.
+ */
+export const SHOPIFY_META_KEYS = ['name', 'currency', 'country', 'domain', 'url'] as const;
+/** What of a product Clarity keeps: its name, and the ids that tie it to its source. */
+export const SHOPIFY_PRODUCT_KEYS = ['id', 'title', 'handle', 'updated_at'] as const;
+/** What of a variant Clarity keeps: its name, price and availability. */
+export const SHOPIFY_VARIANT_KEYS = [
+  'id',
+  'title',
+  'price',
+  'compare_at_price',
+  'available',
+] as const;
+
+/**
+ * One `/products.json` product reduced to what Clarity keeps. Never images,
+ * `body_html` or any other description; `variants` is always present.
+ */
+export function shopifyProductDocument(product: Record<string, unknown>) {
+  const variants = Array.isArray(product.variants) ? product.variants : [];
+  return {
+    ...pickPrimitives(product, SHOPIFY_PRODUCT_KEYS),
+    variants: variants
+      .filter(isObject)
+      .map((variant) => pickPrimitives(variant, SHOPIFY_VARIANT_KEYS)),
+  };
+}
+
 export const shopifyStorefront: ProductFeedProvider = {
   kind: 'shopify_storefront',
   meaning: 'the store domain (e.g. "pompeiibrand.com")',
@@ -90,7 +141,7 @@ export const shopifyStorefront: ProductFeedProvider = {
       throw new ProductFeedSourceError(
         `https://${domain}/meta.json names no currency; is this a Shopify store?`,
       );
-    return meta;
+    return pickPrimitives(meta, SHOPIFY_META_KEYS);
   },
   pageRequest: (domain, cursor) => ({
     url: `https://${domain}/products.json?limit=${SHOPIFY_PAGE_SIZE}&page=${cursor ?? '1'}`,
@@ -107,7 +158,7 @@ export const shopifyStorefront: ProductFeedProvider = {
       const id =
         typeof product.id === 'number' || typeof product.id === 'string' ? String(product.id) : '';
       if (!/^\d+$/u.test(id)) continue;
-      documents.push({ externalId: id, payload: product });
+      documents.push({ externalId: id, payload: shopifyProductDocument(product) });
     }
     const page = Number(cursor ?? '1');
     return parsed.products.length < SHOPIFY_PAGE_SIZE
