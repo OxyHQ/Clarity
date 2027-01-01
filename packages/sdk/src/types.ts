@@ -540,14 +540,19 @@ export interface PlaceSearchResponse {
 // ---------------------------------------------------------------------------
 // Product feeds — public shop catalogues Clarity crawls (docs/product-feeds.mdx).
 //
-// Clarity keeps each source document exactly as the store served it and does
-// not interpret it: what a product, a variant or a price means is the
-// consumer's reading. `clarity:index`.
+// Clarity keeps each source document and does not interpret it: what a product,
+// a variant or a price means is the consumer's reading. A Shopify product keeps
+// only its name, price and availability and the ids that tie it to its source,
+// never the merchant's photos or descriptions. `clarity:index`.
 // ---------------------------------------------------------------------------
 
 /**
- * - `shopify_storefront`: a store by domain. `meta` is its `/meta.json`; each
- *   record one `/products.json` product object, keyed by product id.
+ * - `shopify_storefront`: a store by domain. `meta` is its `/meta.json` reduced
+ *   to `name`, `currency`, `country`, `domain` and `url`; each record one
+ *   `/products.json` product keyed by product id, reduced to `id`, `title`,
+ *   `handle`, `updated_at` and `variants` (`id`, `title`, `price`,
+ *   `compare_at_price`, `available`). No images, no descriptions; the link back
+ *   is `https://<identifier>/products/<handle>`.
  * - `steam_store`: the Steam game search for one market (ISO country). `meta`
  *   is `{ country, currency, language }`; each record `{ html }`, one result row,
  *   keyed by app id.

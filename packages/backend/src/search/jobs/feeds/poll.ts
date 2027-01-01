@@ -266,10 +266,16 @@ async function readStreamWindow(
  */
 const originSlots = new Map<string, number>();
 
-/** Reserves the origin's next request slot and returns how long to wait for it. */
-function reserveOriginSlot(origin: string, gapMs: number): number {
+/**
+ * Reserves the origin's next request slot and returns how long to wait for it.
+ * The request goes out no sooner than `minWaitMs` from now and no sooner than the
+ * slot the origin's last request left; the slot after it is `gapMs` later than
+ * the time THIS one goes out, so the gap an origin asked for (its Crawl-delay)
+ * separates two requests as they are sent, not as they were queued.
+ */
+function reserveOriginSlot(origin: string, gapMs: number, minWaitMs = 0): number {
   const now = Date.now();
-  const at = Math.max(now, originSlots.get(origin) ?? 0);
+  const at = Math.max(now + minWaitMs, originSlots.get(origin) ?? 0);
   originSlots.set(origin, at + gapMs);
   return at - now;
 }
@@ -281,10 +287,7 @@ export async function politeRead(
   maxBodyBytes?: number,
 ): Promise<string> {
   const crawlDelaySeconds = await assertRobotsAllow(request.url);
-  const wait = Math.max(
-    pauseMs,
-    reserveOriginSlot(new URL(request.url).origin, crawlDelaySeconds * 1000),
-  );
+  const wait = reserveOriginSlot(new URL(request.url).origin, crawlDelaySeconds * 1000, pauseMs);
   if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
   return readBody(request, maxBodyBytes);
 }
