@@ -1,6 +1,6 @@
 <h1 align="center">Clarity</h1>
 
-<p align="center">Oxy's search engine — the web, jobs, news and markets — with its assistant in Alia.</p>
+<p align="center">Oxy's search engine — the web, jobs, news and markets — with its assistant in Gemies.</p>
 
 ## Architecture
 

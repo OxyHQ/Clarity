@@ -2,7 +2,7 @@
 
 > Clarity is an AI-powered search engine by Oxy. Get answers with source citations, deep research, and follow-up questions.
 
-Clarity is Oxy's search engine — the web, jobs, news and markets — with its assistant in Alia. It is a search product (search, Jobs, places, market, news) with an Expo app and a product API. Its assistant is an ordinary Alia agent confined to Clarity: it reaches Clarity through Clarity's capability catalogue, and a person's own Alia credits pay for their conversation.
+Clarity is Oxy's search engine — the web, jobs, news and markets — with its assistant in Gemies. It is a search product (search, Jobs, places, market, news) with an Expo app and a product API. Its assistant is an ordinary gemie confined to Clarity: it reaches Clarity through Clarity's capability catalogue, and a person's own Gemies credits pay for their conversation.
 
 ## Pages
 

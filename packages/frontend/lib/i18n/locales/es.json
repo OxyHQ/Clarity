@@ -154,11 +154,10 @@
     },
     "experience": "Experiencia",
     "alia": {
-      "title": "Se gestiona en Alia",
-      "description": "El asistente de Clarity es un gemie. Tus créditos y tu uso, lo que Alia recuerda, los canales desde los que chateas y la auditoría del gemie se gestionan en Alia.",
+      "title": "Se gestiona en Gemies",
+      "description": "El asistente de Clarity es un gemie. Tus créditos y tu uso, lo que Gemies recuerda y la auditoría del gemie se gestionan en Gemies.",
       "usage": "Créditos y uso",
       "memory": "Memoria",
-      "bots": "Telegram y Discord",
       "security": "Seguridad y auditoría"
     }
   },
@@ -228,7 +227,7 @@
     "termsOfService": "Términos del servicio",
     "privacyPolicy": "Política de privacidad",
     "jobs": "Empleo",
-    "askAlia": "Preguntar a Alia",
+    "askAlia": "Preguntar a Gemies",
     "seeAll": "Ver todo",
     "shopping": "Compras"
   },
@@ -513,9 +512,9 @@
     "freePlanDescription": "Un plan de Clarity desbloquea la investigación profunda y los niveles de potencia más altos.",
     "upgrade": "Mejorar plan",
     "perMonth": "/mes",
-    "aliaCredits": "Créditos de Alia",
-    "aliaCreditsDescription": "Cada conversación se paga con tus propios créditos de Alia, dentro del nivel gratuito de Alia si no tienes un plan allí.",
-    "openAliaUsage": "Créditos y uso en Alia"
+    "aliaCredits": "Créditos de Gemies",
+    "aliaCreditsDescription": "Cada conversación se paga con tus propios créditos de Gemies, dentro del nivel gratuito de Gemies si no tienes un plan allí.",
+    "openAliaUsage": "Créditos y uso en Gemies"
   },
   "chat": {
     "newChat": "New Chat",
@@ -524,6 +523,7 @@
     "failedPasteImages": "Failed to process pasted images. Please try again.",
     "addSourcesHint": "You can add URLs, documents, or other sources for me to reference.",
     "placeholder": "Pregunta a {{name}}…",
+    "poweredBy": "Clarity funciona con Gemies",
     "send": "Enviar",
     "stop": "Detener",
     "share": "Compartir",
@@ -554,10 +554,6 @@
     "proUsage": "Full-featured AI assistant",
     "maxUsage": "Extended capacity for power users",
     "ultraUsage": "Maximum power for heavy workloads",
-    "codeaTitle": "Ship faster with Codea",
-    "codeaSubtitle": "AI-powered code completions, inline chat, and agentic workflows for VS Code & CLI",
-    "codeaProUsage": "AI-powered code completions & chat",
-    "codeaMaxUsage": "Maximum coding capacity",
     "sharedCredits": "Credits shared with your Clarity plan",
     "teamTitle": "Team",
     "teamDescription": "Scale your team's productivity with Clarity",
@@ -845,7 +841,7 @@
     }
   },
   "usageLimit": {
-    "buyCredits": "Conseguir créditos en Alia",
+    "buyCredits": "Conseguir créditos en Gemies",
     "gotIt": "Entendido",
     "inputDisabledPlaceholder": "Límite de uso alcanzado",
     "limitReachedBanner": "Has alcanzado el límite de uso. Mejora tu plan o espera para continuar.",
@@ -853,7 +849,7 @@
     "limitReachedTitle": "Límite alcanzado",
     "modelLockedDesc": "Mejora tu plan de Clarity para usar este nivel de potencia.",
     "modelLockedTitle": "Nivel de potencia bloqueado",
-    "outOfCreditsDescription": "Las búsquedas se pagan con tus créditos de Alia. Consigue más en Alia para seguir buscando.",
+    "outOfCreditsDescription": "Las búsquedas se pagan con tus créditos de Gemies. Consigue más en Gemies para seguir buscando.",
     "outOfCreditsTitle": "Sin créditos",
     "slowDownDescription": "Has alcanzado tu límite de velocidad. Inténtalo de nuevo en {{time}}.",
     "slowDownGeneric": "Has alcanzado tu límite de velocidad. Inténtalo de nuevo en un momento.",

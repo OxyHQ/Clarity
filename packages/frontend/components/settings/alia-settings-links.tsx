@@ -6,18 +6,16 @@ import { Text } from '@/components/ui/text';
 import { useTranslation } from '@/hooks/useTranslation';
 import { bloomIcon } from '@/lib/bloom-icon';
 
-/** Alia's own settings, where the person manages what is Alia's and not Clarity's. */
+/** Gemies' own settings, where the person manages what is Gemies' and not Clarity's. */
 const ALIA_SETTINGS = {
-  usage: 'https://alia.onl/settings/usage',
-  memory: 'https://alia.onl/settings/memory',
-  bots: 'https://alia.onl/settings/bots',
-  security: 'https://alia.onl/settings/security',
+  usage: 'https://gemies.ai/settings/usage',
+  memory: 'https://gemies.ai/settings/memory',
+  security: 'https://gemies.ai/settings/security',
 } as const;
 
 /**
- * Clarity's assistant is an Alia agent: the person's credits and usage, what Alia
- * remembers, the channels they chat from and the agent audit are Alia's, managed
- * in Alia. This is the way there.
+ * Clarity's assistant is a gemie: the person's credits and usage, what Gemies
+ * remembers and the agent audit are Gemies', managed in Gemies. This is the way there.
  */
 export function AliaSettingsLinks() {
   const { t } = useTranslation();

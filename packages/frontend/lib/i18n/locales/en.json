@@ -154,11 +154,10 @@
     },
     "experience": "Experience",
     "alia": {
-      "title": "Managed in Alia",
-      "description": "Clarity's assistant is a gemie. Your credits and usage, what Alia remembers, the channels you chat from and the gemie's audit are managed in Alia.",
+      "title": "Managed in Gemies",
+      "description": "Clarity's assistant is a gemie. Your credits and usage, what Gemies remembers and the gemie's audit are managed in Gemies.",
       "usage": "Credits and usage",
       "memory": "Memory",
-      "bots": "Telegram and Discord",
       "security": "Security and audit"
     }
   },
@@ -228,7 +227,7 @@
     "termsOfService": "Terms of Service",
     "privacyPolicy": "Privacy Policy",
     "jobs": "Jobs",
-    "askAlia": "Ask Alia",
+    "askAlia": "Ask Gemies",
     "seeAll": "See all",
     "shopping": "Shopping"
   },
@@ -513,9 +512,9 @@
     "freePlanDescription": "A Clarity plan unlocks deep research and higher power levels.",
     "upgrade": "Upgrade",
     "perMonth": "/month",
-    "aliaCredits": "Alia credits",
-    "aliaCreditsDescription": "Every conversation is paid with your own Alia credits, inside Alia's free tier when you have no plan there.",
-    "openAliaUsage": "Credits and usage in Alia"
+    "aliaCredits": "Gemies credits",
+    "aliaCreditsDescription": "Every conversation is paid with your own Gemies credits, inside the Gemies free tier when you have no plan there.",
+    "openAliaUsage": "Credits and usage in Gemies"
   },
   "chat": {
     "newChat": "New Chat",
@@ -524,6 +523,7 @@
     "failedPasteImages": "Failed to process pasted images. Please try again.",
     "addSourcesHint": "You can add URLs, documents, or other sources for me to reference.",
     "placeholder": "Ask {{name}}…",
+    "poweredBy": "Clarity is powered by Gemies",
     "send": "Send",
     "stop": "Stop",
     "share": "Share",
@@ -554,10 +554,6 @@
     "proUsage": "Full-featured AI assistant",
     "maxUsage": "Extended capacity for power users",
     "ultraUsage": "Maximum power for heavy workloads",
-    "codeaTitle": "Ship faster with Codea",
-    "codeaSubtitle": "AI-powered code completions, inline chat, and agentic workflows for VS Code & CLI",
-    "codeaProUsage": "AI-powered code completions & chat",
-    "codeaMaxUsage": "Maximum coding capacity",
     "sharedCredits": "Credits shared with your Clarity plan",
     "teamTitle": "Team",
     "teamDescription": "Scale your team's productivity with Clarity",
@@ -845,7 +841,7 @@
     }
   },
   "usageLimit": {
-    "buyCredits": "Get credits in Alia",
+    "buyCredits": "Get credits in Gemies",
     "gotIt": "Got it",
     "inputDisabledPlaceholder": "Usage limit reached",
     "limitReachedBanner": "Usage limit reached. Upgrade or wait to continue.",
@@ -853,7 +849,7 @@
     "limitReachedTitle": "Limit reached",
     "modelLockedDesc": "Upgrade your Clarity plan to use this power level.",
     "modelLockedTitle": "Power level locked",
-    "outOfCreditsDescription": "Searches are paid with your Alia credits. Get more in Alia to keep searching.",
+    "outOfCreditsDescription": "Searches are paid with your Gemies credits. Get more in Gemies to keep searching.",
     "outOfCreditsTitle": "Out of credits",
     "slowDownDescription": "You've hit your rate limit. Try again in {{time}}.",
     "slowDownGeneric": "You've hit your rate limit. Please try again shortly.",

@@ -20,8 +20,8 @@ interface UsageLimitDialogProps {
   onDismiss: () => void;
 }
 
-/** Alia's credits page: the turn is paid by the person's own Alia credits. */
-const ALIA_CREDITS_URL = 'https://alia.onl/settings/usage';
+/** Gemies' credits page: the turn is paid by the person's own Gemies credits. */
+const ALIA_CREDITS_URL = 'https://gemies.ai/settings/usage';
 
 /** Hermes can break `instanceof` for Error subclasses, so the name is checked too. */
 function usageLimitOf(error: unknown): UsageLimitError | null {

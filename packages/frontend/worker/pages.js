@@ -36,7 +36,7 @@ export const PAGES = {
       },
       {
         title: 'Your account and your conversations',
-        text: "Clarity's assistant is an agent in Alia. You ask under your own Oxy account, your Alia credits pay for it, and your search history is kept in Alia. Job and product search do not identify you.",
+        text: "Clarity's assistant is an agent in Gemies. You ask under your own Oxy account, your Gemies credits pay for it, and your search history is kept in Gemies. Job and product search do not identify you.",
       },
       {
         title: 'For developers',
