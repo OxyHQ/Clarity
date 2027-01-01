@@ -38,6 +38,7 @@ import { CLARITY_AGENT_ID, conversationPath } from '@/lib/clarity-agent';
 import { useRouter } from 'expo-router';
 import { useTranslation } from '@/hooks/useTranslation';
 import { ClarityWordmark } from '@/components/ui/clarity-wordmark';
+import { SiteFooter } from '@/components/site-footer';
 import { useUIStore } from '@/lib/stores/ui-store';
 import { useWindowDimensions } from 'react-native';
 import { ScrollView } from 'react-native';
@@ -717,6 +718,7 @@ export const ChatPageContent = ({
               <Text className="mt-8 text-center text-xs text-muted-foreground/60">
                 Clarity is powered by Alia AI
               </Text>
+              <SiteFooter />
             </View>
           </View>
         </View>

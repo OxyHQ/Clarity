@@ -33,6 +33,7 @@ import {
   RiShoppingBag3Line,
 } from '@oxy.so/bloom/icons';
 import { useTranslation } from '@/hooks/useTranslation';
+import { PRIVACY_URL, TERMS_URL } from '@/lib/site-links';
 import { useUIStore } from '@/lib/stores/ui-store';
 import { useRouter, usePathname } from 'expo-router';
 import { useOxy } from '@oxy.so/services/ui/client';
@@ -337,17 +338,13 @@ export function useSearchSidebarConfig(): SidebarProps {
                   key: 'terms',
                   label: t('sidebar.termsOfService'),
                   icon: RiFileTextLine,
-                  onPress: () =>
-                    Linking.openURL(
-                      'https://oxy.so/company/transparency/policies/terms-of-service',
-                    ),
+                  onPress: () => Linking.openURL(TERMS_URL),
                 },
                 {
                   key: 'privacy',
                   label: t('sidebar.privacyPolicy'),
                   icon: RiShieldLine,
-                  onPress: () =>
-                    Linking.openURL('https://oxy.so/company/transparency/policies/privacy'),
+                  onPress: () => Linking.openURL(PRIVACY_URL),
                 },
               ],
             },

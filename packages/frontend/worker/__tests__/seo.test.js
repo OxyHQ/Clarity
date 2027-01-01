@@ -77,6 +77,25 @@ describe('the web Worker', () => {
     expect(jobsHtml).toContain('id="static-page"');
   });
 
+  it('links Mention, Oxy and the legal pages with plain anchors on every listed page', async () => {
+    for (const pathname of Object.keys(PAGES)) {
+      const html = await (await get(pathname)).text();
+      expect(html).toContain('<a href="https://mention.org/">Mention</a>');
+      expect(html).toContain('<a href="https://oxy.so/">Built by Oxy</a>');
+      expect(html).toContain(
+        '<a href="https://oxy.so/transparency/legal/terms/">Terms of Service</a>',
+      );
+      expect(html).toContain(
+        '<a href="https://oxy.so/transparency/legal/privacy/">Privacy Policy</a>',
+      );
+      expect(html).not.toContain('/company/transparency/');
+      // The anchors sit inside the prerendered body, and none asks to be ignored.
+      const body = html.slice(html.indexOf('<main id="static-page">'), html.indexOf('</main>'));
+      expect(body).toContain('<footer>');
+      expect(body).not.toMatch(/nofollow|ugc|sponsored/);
+    }
+  });
+
   it('lists every screen under app/, and nothing else', () => {
     expect([...APP_ROUTES].sort()).toEqual(screens());
   });
