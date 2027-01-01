@@ -17,13 +17,13 @@ import {
   useSubscription,
 } from '@/lib/hooks/use-billing';
 
-/** Where a person's Alia credits and usage are, which every chat turn spends. */
-const ALIA_USAGE_URL = 'https://alia.onl/settings/usage';
+/** Where a person's Gemies credits and usage are, which every chat turn spends. */
+const ALIA_USAGE_URL = 'https://gemies.ai/settings/usage';
 
 /**
  * Clarity's own billing: the plan, which unlocks Clarity's premium features
  * (deep research, higher power levels), and its payment methods. Chat itself is
- * paid with the person's Alia credits, which are Alia's to show and sell.
+ * paid with the person's Gemies credits, which are Gemies' to show and sell.
  */
 export function BillingSection({ refreshOnReturn = false }: { refreshOnReturn?: boolean }) {
   const router = useRouter();

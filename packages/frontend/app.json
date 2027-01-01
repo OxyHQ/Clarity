@@ -42,7 +42,7 @@
       [
         "react-native-audio-api",
         {
-          "iosMicrophonePermission": "Allow Clarity to hear what you dictate and say to Alia.",
+          "iosMicrophonePermission": "Allow Clarity to hear what you dictate and say to Gemies.",
           "iosBackgroundMode": false,
           "androidForegroundService": false,
           "androidPermissions": ["android.permission.RECORD_AUDIO"]
