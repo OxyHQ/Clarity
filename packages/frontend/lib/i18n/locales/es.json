@@ -225,12 +225,16 @@
     "notifications": "Notifications",
     "logOut": "Log out",
     "settings": "Settings",
-    "termsOfService": "Terms of Service",
-    "privacyPolicy": "Privacy Policy",
+    "termsOfService": "Términos del servicio",
+    "privacyPolicy": "Política de privacidad",
     "jobs": "Empleo",
     "askAlia": "Preguntar a Alia",
     "seeAll": "Ver todo",
     "shopping": "Compras"
+  },
+  "footer": {
+    "mention": "Mention",
+    "builtByOxy": "Creado por Oxy"
   },
   "askAlia": {
     "clientContext": "La persona usa Clarity, una aplicación de búsqueda e investigación con IA con citas de fuentes, investigación profunda, un feed Descubrir y un índice público de empleos.",

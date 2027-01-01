@@ -232,6 +232,10 @@
     "seeAll": "See all",
     "shopping": "Shopping"
   },
+  "footer": {
+    "mention": "Mention",
+    "builtByOxy": "Built by Oxy"
+  },
   "askAlia": {
     "clientContext": "The person is using Clarity, an AI search and research app with source citations, deep research, a Discover feed and a public jobs index.",
     "onConversation": "They are reading one of their Clarity conversations.",
