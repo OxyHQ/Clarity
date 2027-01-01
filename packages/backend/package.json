@@ -36,7 +36,7 @@
     "@mercaria.co/sdk": "0.7.1",
     "@mozilla/readability": "^0.6.0",
     "@oxy.so/contracts": "7.31.0",
-    "@oxy.so/core": "7.94.0",
+    "@oxy.so/core": "7.95.2",
     "@oxy.so/db": "^1.7.0",
     "@oxy.so/mcp": "1.5.1",
     "@oxy.so/telemetry": "2.2.0",
